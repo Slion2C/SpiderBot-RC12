@@ -1,0 +1,221 @@
+# SpiderBot RC12 开发交接
+
+更新时间：2026-11-17。交接对象为继续维护本仓库的开发者或编程代理。
+
+## 1. 先明确当前状态
+
+- 仓库：<https://github.com/Slion2C/SpiderBot-RC12>，默认分支 `main`，当前为私有仓库。
+- 本文针对初次上传的代码提交 `7d603bedf71e3d4ecb438c77358ec20e508d3536`；本文自身的后续文档提交不改变该仿真代码基线。
+- 当前是 **RC12 候选版，部分验收通过**。不能称为复杂地形升级全部完成，也不能称为实现了可靠完全离地跳跃。
+- 上传前，本地 76 项单元测试通过；初次提交对应的 GitHub Actions 单元测试通过。CI 没有运行 Webots 物理验收。
+- 仓库保存的该候选版场景摘要共 16 次：通过 13 次、失败 3 次。完整测试矩阵尚未完成。
+- 原始目标：平地 Tripod 50–60 mm/s、复杂地形 15–25 mm/s、停车后 2 秒内六足支撑；完全离地跳跃独立实验，要求六脚同时离地至少 100 ms。
+
+请依次阅读 [README](README.md)、[详细说明](README-RC12.md)、[当前测试报告](TEST-REPORT-RC12.md)、[机器可读测试索引](docs/acceptance-index.json)，再开始修改。
+
+## 2. 工程与环境入口
+
+运行环境为 Webots R2025a、Python 3.11。模型使用本地原生几何体，无外部模型下载依赖。
+
+在任意新克隆的工程根目录执行：
+
+```powershell
+python --version
+python -m unittest discover -s tests -v
+python tools/build_model.py
+```
+
+随后用 Webots 打开 `worlds/spider_demo.wbt`；复杂地形入口为 `worlds/terrain_lab.wbt`。Windows 启动器是 `Launch-RC12-Visual.cmd`、`Launch-RC12-Terrain.cmd`。
+
+启动器与测试工具目前使用 `D:\Webots` 安装路径；换机器时需检查脚本中的 Webots 路径。`build_model.py` 会生成控制器 `runtime.ini`，其中包含当前机器的 Python 路径，该文件不提交 Git。
+
+可选深度加速：
+
+```powershell
+python -m pip install -r requirements-optional.txt
+```
+
+Git 不保存 `vendor` 二进制依赖。没有 NumPy 时使用标准库回退；可设置 `SPIDER_DEPTH_ACCEL=0` 强制标量算法。加速实现保留全部像素，不通过降低感知或物理采样精度提速。
+
+原开发机上的目录关系如下；远程接手者不需要这些目录才能运行仓库：
+
+| 本地目录 | 用途 |
+|---|---|
+| `D:\RobotProjects\SpiderBot-Speed-RC11` | 冻结旧基线 |
+| `D:\RobotProjects\SpiderBot-Speed-RC12` | 原 RC12 主工程与大部分原始证据 |
+| `D:\RobotProjects\SpiderBot-RC12-GitHub` | 初次上传使用的 Git 工作副本 |
+| `D:\RobotProjects\SpiderBot-RC12-Validation` | 较早 V4 验证副本，其结果不能直接算作最终版结果 |
+| `D:\RobotProjects\SpiderBot-RC12-TerrainLab` | 地形试验副本，包含尚未合并的轨迹修改 |
+| `D:\RobotProjects\SpiderBot-RC12-ReleaseFlat` | 冻结候选版平地与鲁棒性测试副本 |
+| `D:\RobotProjects\SpiderBot-RC12-ReleaseRobust` | 冻结候选版动作测试副本 |
+
+开发会话曾中断。以上目录名称不能证明测试完整结束。继续前检查 `matrix.json`、`summary.json`、run ID 和源码哈希；只有 CSV 或 world 文件的场景不得计为通过。
+
+## 3. 结构、约束与关键模块
+
+机器人为六足、24 个主动关节，每腿髋水平、髋俯仰、膝俯仰、踝俯仰，另有可测被动踝侧滚与有限行程悬挂。腿名固定为 `FL/ML/RL/FR/MR/RR`。
+
+关键参数集中在 `config.json`，步态摘要为 `GAIT-PARAMETERS.json`：
+
+| 项目 | 当前候选值 |
+|---|---:|
+| 总质量 | 1.8 kg |
+| 主关节最大扭矩 | 2.4 N·m |
+| 踝俯仰最大扭矩 | 0.4 N·m |
+| 主关节最大角速度 | 3.5 rad/s |
+| 电机加速度限制 | 20 rad/s²；RC11 为 12 |
+| 物理与低层控制步长 | 8 ms |
+| 深度更新周期 | 64 ms |
+| Supervisor CSV | 25 Hz；验收计算使用完整物理步采样 |
+| Tripod 周期 / 占空比 | 1.6 s / 0.60 |
+| Ripple 周期 / 占空比 | 3.6 s / 2/3 |
+| Wave 周期 / 占空比 | 7.2 s / 5/6 |
+| Tripod / Ripple / Wave 配置速度 | 0.060 / 0.020 / 0.022 m/s |
+| 规划支撑裕量 | 18 mm；独立物理验收下限 5 mm |
+| 地形基础抬脚净空 | 18 mm；仍按沿途高程增高 |
+| 非脚结构目标净空 | 至少 3 mm |
+
+上述速度和周期是配置值，真实步态会因落脚、交接、工作空间限制和恢复延长。不能据此计算出“已达到”的真实速度。
+
+| 模块 | 作用与修改入口 |
+|---|---|
+| `controllers/spider_controller/controller_v3.py` | 普通 Robot 控制器、传感器、键盘、JSON 指令、遥测 |
+| `controllers/test_supervisor/test_supervisor.py` | 独立真实位姿、真实接触与碰撞判据；不写机器人位姿 |
+| `lib/locomotion.py` | 运动总控、支撑门控、落脚交接、步态切换、速度保护、动作集成 |
+| `lib/speed_manager.py` | SI 速度指令、按周期统计的速度反馈、换向宽限与步长重规划 |
+| `lib/action_controller.py` | 蹲伏、起身、抬身弹跳、地形任务和跳跃实验状态 |
+| `lib/state_estimator.py` | 实际关节/实际接触足端里程计，不使用规划足端充当真实锚点 |
+| `lib/frames.py`、`lib/kinematics.py` | 坐标变换、FK/IK、腿坐标约定 |
+| `lib/elevation_map.py`、`lib/depth_accelerator.py` | 深度投影、时间对齐、局部高程图、可选加速 |
+| `lib/foothold_planner.py`、`lib/contact_reflex.py` | 脚掌落点检查、轨迹限速、提前触地、障碍反射、下探 |
+| `lib/body_controller.py`、`lib/gait_scheduler.py` | 机身参考、全工作空间预览、周期/占空比和相位 |
+| `lib/actuator.py` | 关节目标检查与限速，避免部分电机先写入后才发现非法目标 |
+| `tools/build_model.py` | 由配置生成 PROTO、本地世界和运行路径 |
+| `tools/evaluation_v3.py`、`tools/evaluation_rc12.py` | 独立验收计算，不能为了通过而降低物理判据 |
+| `tools/run_tests.py`、`tools/run_rc12_suite.py` | 单场测试与分阶段矩阵 |
+
+## 4. 已保存证据与测量边界
+
+初次上传版本的关键结果：
+
+| 项目 | 真实测量或结论 |
+|---|---|
+| 平地 40 mm/s 前进 / 后退 | 39.52 / 39.40 mm/s；对应转向和停车场景也通过 |
+| 平地 50 mm/s 前进 / 后退 | 49.17 / 49.03 mm/s；对应转向和停车场景也通过 |
+| 平地 60 mm/s 前进 | 58.68 mm/s；该上传矩阵中其余 60 mm/s 项尚未完整记录 |
+| 地形感知平地锁定 Wave | 稳态 18.75 mm/s，通过；不等于碎石通过速度 |
+| 地形感知平地锁定 Ripple | 12.53 mm/s，速度跟踪不足，安全停车，失败 |
+| 台阶路线 | 稳态窗口 16.43 mm/s，但完整上下路线失败，出现非脚接触及支撑/穿透判据失败 |
+| 浅沟路线 | 7.85 mm/s，未完成，失败 |
+| 姿态动作循环 | 蹲伏、起身、抬身弹跳各 20 次，共 60 次完成；场景期间至少四足真实接触 |
+| 单元测试 | 76 项通过 |
+| 净空扫描 | 648 个局部支撑/台阶采样，模型最小净空 4 mm；不能证明任意地形均无碰撞 |
+| 深度投影等价基准 | 12 组通过，标量中位约 22.94 ms、向量实现约 11.46 ms；不是完整 Webots 实时因子 |
+
+早期开发版本曾通过 60 mm/s 后退、3 cm 台阶全程以及一组碎石。它们属于不同源码/参数版本，不能拼接为当前提交的整套验收成功。历史 RC11 36.39 mm/s 为平地 Tripod，8.17 mm/s 为锁定 Wave；RC11 的自适应地形感知平地 21.27 mm/s 又是另一种测试条件。
+
+仓库中的 `docs/validation` 保存选定候选版的配置、run ID、源码哈希和判据摘要。原始 25 Hz CSV、8 ms 接触/碰撞变化事件、源码快照 ZIP、地图和开发失败证据主要位于原开发机主工程的 `results`。仓库没有完整大数据证据包；远程接手者可以根据工具重新生成。
+
+## 5. 已实现的保护行为
+
+- 速度使用 `MotionCommand(vx, vy, wz, target_height, gait_hint, stop_requested)`，单位 m/s、m/s、rad/s。旧归一化接口仍兼容。
+- 换向时重置速度统计窗口，避免把正常制动与反向过程算作长期速度跟踪失败。
+- 连续低于反馈要求时缩短步长对应的周期并重规划；连续两周期不能恢复则停止发起新摆腿，最多尝试 2 秒落脚，再进入安全停车。超时报告 `speed_stop_touchdown_timeout`。
+- 自动地形模式的 Ripple 首次速度跟踪不足会请求 Wave，60 秒内不再自动尝试 Ripple；手动锁定步态仍按原失败判据停车。
+- 摆腿前只使用可信实际接触支撑，检查人数、承重、足端残差和支撑裕量；未知前方区域不能当作平坦区域促进升档。
+- 实验跳跃预检要求六足接触、小倾斜、悬挂未到止挡，并检查动作姿态包络内的关节余量。失败进入恢复流程。
+
+这些是代码中的行为与约束，不代表所有异常输入、复杂地形和恢复路径都已通过整机物理验证。
+
+## 6. 已知问题与建议顺序
+
+### P0：带高度差的摆腿曲线选择
+
+上传代码的 `Swing.update()` 主要按 `lift > 0.02` 选择分段高抬腿曲线。基础净空减至 18 mm 后，明显下降的目标也可能进入平缓曲线，出现下降过早。优先检查下台阶的脚掌、踝壳与小腿净空。
+
+独立 `TerrainLab` 试验副本已尝试：
+
+```python
+staged = self.lift > .02 or abs(self.target[2] - self.start[2]) > .012
+```
+
+水平与垂直曲线都使用同一个 `staged` 条件。**该改动尚未合并到本仓库。** 原开发机的 `results/height-aware-trajectory/summary.json` 显示，该试验没有非脚碰撞、自碰撞、关节越界或支撑裕量失败，但约 54.568 s、x≈0.749 m 时仍因速度不足停车，完整台阶路线未完成。因此不能直接宣布此补丁解决了台阶问题。
+
+建议先补上“低 lift、明显向上/向下高度差”的轨迹净空与连续性回归，再分别验证上台阶、下台阶和完整路线。保持原质量、摩擦、扭矩与判据不变。
+
+### P0：Ripple 与复杂地形速度跟踪
+
+已保存日志中，速度不足常与摆腿耗时、接触交接、支撑等待和步态切换有关。部分试验无倾覆、无持续扭矩饱和，却仍到不了目标速度；应优先分析规划周期和真实完成周期，不要先加扭矩。
+
+分别记录指令速度、限速后的参考速度、估计速度和 Supervisor 真实速度。自动降档可提高保守性，但不能把安全停车算作通过，也不能把降到很低速度后的完成当作 15–25 mm/s 目标达成。
+
+### P1：停车、换向、步态切换与连续运行
+
+早期版本反向测试暴露统计窗口未重置，已修正并有单元覆盖；仍应在最终候选上重跑突然反向和各种相位停车。早期 `gait_switch20` 仅完成部分真实切换，`endurance` 和 `auto_nav` 也有失败记录，不能因一次平地直行通过而略过。
+
+步态切换要通过真实逐腿回中并保持已承重脚锚点；不能改写估计位置、清空锚点或重标规划足端来“消除”误差。
+
+### P1：补齐地形、动作和鲁棒性矩阵
+
+补齐五组碎石种子、正负 5°/10° 坡面、浅深沟、混合路线、台阶与沟坎各 10 次，以及负载与传感器故障测试。最终版本 60 mm/s 后退、转向、停车也需要完整留证。
+
+历史扭矩实验 `.6/1.2/1.8 N·m` 与计划中的 `.08/.12/.18 N·m` 是不同的单位数值，不可混写。现有六足模型的基线为 2.4 N·m，不是最初四足计划的 0.12 N·m。
+
+### P2：完全离地跳跃
+
+早期实验记录中真实腾空为 0，`flight_under_100ms` 判失败。抬身弹跳约 44 mm 的机身高度变化不能证明腾空。独立场景需至少 10 次试验，记录六足同时离地持续时间、最低脚端高度、落地冲击及 2 秒恢复与落地姿态；稳定版无需以跳跃通过为前提。
+
+### P2：工程发布与可移植性
+
+可把 Webots 路径改为环境变量/自动发现；修改后单独验证。补齐最终报告、速度对照图、地形/动作成功率、失败案例、工程 ZIP、证据 ZIP 与 SHA-256。当前工作区存在报告生成和打包草稿，但不能把草稿文件的存在当作最终发布已完成。
+
+## 7. 常用验证命令
+
+下面的命令在可写克隆目录中运行。先从单场开始，确认问题后再启动完整矩阵。
+
+```powershell
+python -m unittest discover -s tests -v
+python tools/scan_clearance.py
+python tools/benchmark_depth.py
+
+python tools/run_tests.py forward backward --gait tripod --speed .06 --output results/recheck-flat60
+python tools/run_tests.py reverse stop_phases gait_switch20 --output results/recheck-transitions
+python tools/run_tests.py terrain_flat --gait ripple --output results/recheck-ripple
+python tools/run_tests.py terrain_steps --duration 180 --output results/recheck-platform
+python tools/run_tests.py terrain_step_up terrain_step_down terrain_gap_action --output results/recheck-terrain-actions
+python tools/run_tests.py action_cycles --output results/recheck-pose-actions
+python tools/run_tests.py airborne_jump_experimental --repeat 10 --output results/recheck-airborne
+
+python tools/run_rc12_suite.py flat terrain actions robustness --output results/acceptance-new
+python tools/run_rc12_suite.py flat terrain actions robustness --output results/acceptance-new --resume
+```
+
+`--resume` 只适合**完全相同代码与参数**的中断测试。代码改变后使用新结果目录，保留旧失败。`docs/validation` 里的路径占位符用于发布摘要，不是可直接恢复测试的原始结果目录。
+
+每个测试批次开始后冻结源码与配置；需要并行时使用独立工程副本、独立世界和结果目录，避免中途编辑导致后续场景加载不同代码。只结束自己创建且确认归属的测试进程，不批量结束所有 Python/Webots 进程。
+
+## 8. 接口速查
+
+键盘：W/S 前后、A/D 转向、Q/E 横移、C/T 蹲伏/起身、J 抬身弹跳、U/O 地形上下台阶、空格停车、R 条件允许时恢复。
+
+频道 1 接收 JSON；频道 2 输出状态。SI 速度例子：
+
+```json
+{"command":[1,0,0],"motion":{"vx":0.05,"vy":0,"wz":0,"gait_hint":"tripod","stop_requested":false}}
+```
+
+动作例子：
+
+```json
+{"command":[0,0,0],"action":"body_hop","action_id":"handoff-demo-1"}
+```
+
+`action_id` 应唯一；相同 ID 不反复启动。动作请求先停车，满足接触/姿态条件后执行。非法或非有限数值指令必须停车；实验环境失联 300 ms 会停止。
+
+## 9. 交付约束与下一次完成标准
+
+继续保持六足 24 主动关节、1.8 kg 与现有扭矩基线。正常控制不能读取 Supervisor 真实位姿或直接改写机身位置。触地里程计不能用规划脚端代替实际锚点。不能通过放宽碰撞、关节越界、支撑和腾空判据换取“通过”。
+
+实物成本 200 元是尚未验证的历史目标，本阶段没有采购。开源仓库仅提供算法与接口参考，来源见 `OPEN-SOURCE-REFERENCES.md`；不要将别人的理论速度或未复现的实物速度写成当前模型测量结果。仓库尚未选择项目级开源许可证，上传为私有仓库不等于获得第三方代码再分发授权。
+
+下一次报告应明确给出：对应代码提交、配置差异、执行/通过/失败/未运行数量、真实稳态及整段速度、停车时间、碰撞与支撑最差值、地形完成情况、动作重复结果。达到哪些目标就报告哪些目标；尚未完成的目标保留在待办中。

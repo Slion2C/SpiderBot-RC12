@@ -40,6 +40,7 @@ python tools/run_rc12_suite.py flat terrain actions robustness --output results/
 
 ## 文件
 
+- [开发交接文档](HANDOFF.md)：工程入口、证据边界、已知问题、待办优先级与复现命令。
 - [详细中文使用说明](README-RC12.md)
 - [当前测试结论](TEST-REPORT-RC12.md)和[机器可读测试索引](docs/acceptance-index.json)
 - [步态配置](GAIT-PARAMETERS.json)与集中参数 `config.json`
