@@ -1,0 +1,16 @@
+{
+  "sampled_targets": 648,
+  "rejected_unreachable": 0,
+  "minimum_clearance_m": 0.004,
+  "target_clearance_m": 0.003,
+  "passed": true,
+  "worst_case": {
+    "leg": "FL",
+    "dx": -0.045,
+    "dy": -0.015,
+    "ground": 0.0,
+    "compression": -0.005,
+    "pitch": -0.08
+  },
+  "limitation": "Local horizontal support/step surfaces; physical collision tests remain mandatory."
+}

@@ -1,0 +1,10 @@
+{
+  "scenario": "terrain_steps",
+  "duration": 500,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\terrain_steps\\1",
+  "screenshot": false,
+  "run_id": "9d564d6157304cce8d22081c5a86a19d",
+  "webots_port": 62724,
+  "snapshots": [],
+  "world_sha256": "21251524e59feb214e0e74b8b91bcda0e6737b8d3042c4159c2006ea32e82c0e"
+}

@@ -1,0 +1,12 @@
+{
+  "scenario": "terrain_flat",
+  "duration": 62,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\flat-wave\\1",
+  "screenshot": false,
+  "run_id": "38b4364a8a7d42c1a0422b9a830be1ec",
+  "webots_port": 55604,
+  "gait": "wave",
+  "snapshots": [],
+  "required_progress": 0.1,
+  "world_sha256": "3947db34f0ba588df9774113e475a611d5d031e079b66bee3075ba83a3eb0f1a"
+}

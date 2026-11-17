@@ -1,0 +1,11 @@
+{
+  "scenario": "forward",
+  "duration": 36.0,
+  "result_dir": "${PROJECT_ROOT}\\results\\speed-tripod-probe-rc11",
+  "screenshot": false,
+  "run_id": "4f6dc8eee45c4eea96871264cb240b3a",
+  "webots_port": 59478,
+  "gait": "tripod",
+  "snapshots": [],
+  "world_sha256": "2252908f57ad7ac9d8b43f94f8cd4b88ba9b0080814fddf9be2b1d1016e6a049"
+}

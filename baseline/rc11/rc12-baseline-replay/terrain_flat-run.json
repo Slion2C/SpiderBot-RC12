@@ -1,0 +1,11 @@
+{
+  "scenario": "terrain_flat",
+  "duration": 36.0,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-baseline-replay",
+  "screenshot": false,
+  "run_id": "59ab7d2269d44adfabd07a2cf521bc1f",
+  "webots_port": 63990,
+  "snapshots": [],
+  "required_progress": 0.1,
+  "world_sha256": "cd61bc4dac72d0d152bab79933f3d5d20b7ab4a27d214cea69db0e2a56298492"
+}

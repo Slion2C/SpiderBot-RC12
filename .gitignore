@@ -1,0 +1,19 @@
+# Generated simulation output and local runtimes
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+vendor/
+results/
+outputs/
+controllers/*/runtime.ini
+worlds/_*.wbt
+worlds/.*.wbproj
+worlds/*.wbproj
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+Thumbs.db

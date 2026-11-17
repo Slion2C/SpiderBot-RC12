@@ -1,0 +1,62 @@
+[
+  {
+    "job": "terrain/flat-wave",
+    "requested_repetitions": 1,
+    "results": [
+      {
+        "iteration": 1,
+        "passed": true,
+        "returncode": 0,
+        "wall_seconds": 129.28100000000268,
+        "summary": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\flat-wave\\1\\summary.json"
+      }
+    ],
+    "not_run": 0,
+    "finished": true
+  },
+  {
+    "job": "terrain/flat-ripple",
+    "requested_repetitions": 1,
+    "results": [
+      {
+        "iteration": 1,
+        "passed": false,
+        "returncode": 1,
+        "wall_seconds": 48.34399999999732,
+        "summary": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\flat-ripple\\1\\summary.json"
+      }
+    ],
+    "not_run": 0,
+    "finished": true
+  },
+  {
+    "job": "terrain/terrain_steps",
+    "requested_repetitions": 1,
+    "results": [
+      {
+        "iteration": 1,
+        "passed": false,
+        "returncode": 1,
+        "wall_seconds": 110.17200000000594,
+        "summary": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\terrain_steps\\1\\summary.json"
+      }
+    ],
+    "not_run": 0,
+    "finished": true
+  },
+  {
+    "job": "terrain/terrain_gap",
+    "requested_repetitions": 1,
+    "results": [
+      {
+        "iteration": 1,
+        "passed": false,
+        "returncode": 1,
+        "wall_seconds": 144.875,
+        "summary": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\terrain_gap\\1\\summary.json"
+      }
+    ],
+    "not_run": 0,
+    "finished": true
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "scenario": "terrain_step_up",
+  "duration": 150,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-actions\\actions\\terrain_step_up\\1",
+  "screenshot": false,
+  "run_id": "28dae26aa19547ebbb77b0cbfa94ebb2",
+  "webots_port": 64826,
+  "terrain_kind": "terrain_steps",
+  "action": "step_up",
+  "snapshots": [],
+  "world_sha256": "efdeb65dea352a90fca47d01acecf67749f6cdad445ab736794988c8c468207e"
+}

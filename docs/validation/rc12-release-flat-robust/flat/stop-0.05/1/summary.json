@@ -1,0 +1,83 @@
+[
+  {
+    "scenario": "stop",
+    "passed": true,
+    "checks": {
+      "no_controller_fault": true,
+      "no_body_ground_contact": true,
+      "no_tipping": true,
+      "joint_limits": true,
+      "no_nonfoot_ground_contact": true,
+      "no_self_collision": true,
+      "penetration_under_05mm": true,
+      "completed_duration": true,
+      "no_recovery_safe_stop": true,
+      "actually_walked": true,
+      "stop_six_feet": true,
+      "stop_drift_2mm": true,
+      "swing_three_supports": true,
+      "swing_support_margin_5mm": true,
+      "camera_frames": true,
+      "range_values_valid": true,
+      "estimate_height_drift_5mm": true,
+      "geometry_penetration_limit": true
+    },
+    "faults": [],
+    "duration_s": 18.0,
+    "requested_duration_s": 18,
+    "delta_x_m": 0.5120442347552608,
+    "delta_yaw_deg": -0.08941269246364977,
+    "max_tilt_deg": 0.19211406236352863,
+    "min_swing_support_margin_m": 0.0673404453202686,
+    "max_abs_torque_Nm": 1.4117426027757616,
+    "max_joint_error_deg": 4.412816375553241,
+    "min_foot_surface_z": -0.00010710217100284164,
+    "delta_y_m": 0.0034128185896794084,
+    "avoidance_turns": 0,
+    "min_obstacle_clearance_m": 98.988,
+    "end_x_m": 0.5120442859351789,
+    "body_z_range_m": [
+      0.11713227190670751,
+      0.11904403069358444
+    ],
+    "total_progress_m": 0.5120442347552608,
+    "terrain_steps": 39,
+    "parameters": {
+      "max_torque": 2.4,
+      "mass_scale": 1.0,
+      "friction": 0.8
+    },
+    "csv": "${PROJECT_ROOT}\\results\\rc12-release-flat-robust\\flat\\stop-0.05\\1\\stop.csv",
+    "metrics": {
+      "estimated_height_error_max_m": 0.0002742761268960531,
+      "estimated_height_error_p95_m": 0.00015155757650249513,
+      "joint_error_p95_deg": 2.335508204927202,
+      "joint_error_max_deg": 4.412816375553241,
+      "geometry_penetration_max_m": 0.00014686957065289385,
+      "reference_idle_ratio": 0,
+      "full_rate_samples": 2001,
+      "event_count": 61,
+      "any_joint_saturation_ratio": 0,
+      "longest_any_joint_saturation_s": 0.0,
+      "truth_path_length_m": 0.5136860239052357,
+      "truth_mean_path_speed_m_s": 0.03210537649407723,
+      "steady_speed_m_s": 0.04904836827534472,
+      "lateral_excursion_m": 0.0033251788943046636,
+      "stops": [
+        {
+          "time": 12.392,
+          "response_s": 0.0,
+          "settled_s": 0.9600000000000009
+        }
+      ],
+      "controller_wall_ms_p95": 24.114699990605004,
+      "controller_wall_ms_mean": 5.542747276540295,
+      "speed_feedback_failures_max": 0,
+      "suspension_stop_ratio": 0,
+      "truth_forward_velocity_mean_m_s": 0.049052468600058095,
+      "estimated_forward_velocity_mean_m_s": 0.04970157043432368,
+      "physical_depth_plane_p95_m": 0.00016633379922657843
+    },
+    "run_id": "f011d9be522d4280acd22df774090780"
+  }
+]

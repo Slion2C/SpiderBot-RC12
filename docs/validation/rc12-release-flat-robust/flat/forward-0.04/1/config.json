@@ -1,0 +1,118 @@
+{
+  "version": "hexapod-speed-action-3.2-rc12",
+  "body_size": [
+    0.22,
+    0.14,
+    0.045
+  ],
+  "hip_x": 0.095,
+  "hip_y": 0.055,
+  "middle_hip_y": 0.07,
+  "lengths": [
+    0.04,
+    0.085,
+    0.12
+  ],
+  "body_mass": 0.9,
+  "link_masses": [
+    0.06,
+    0.05,
+    0.04
+  ],
+  "foot_mass": 0.016,
+  "foot_radius": 0.012,
+  "stance_radius": 0.13,
+  "stance_height": 0.105,
+  "max_torque": 2.4,
+  "max_velocity": 3.5,
+  "joint_limits_deg": [
+    [
+      -60,
+      60
+    ],
+    [
+      -90,
+      90
+    ],
+    [
+      0,
+      165
+    ]
+  ],
+  "step_length": 0.05,
+  "step_height": 0.025,
+  "cycle_seconds": 2.4,
+  "turn_speed": 0.12,
+  "support_margin": 0.018,
+  "time_step_ms": 8,
+  "friction": 0.8,
+  "mass_scale": 1.0,
+  "motor_pid": [
+    20.0,
+    0.0,
+    0.1
+  ],
+  "motor_acceleration": 20,
+  "suspension_spring": 2000,
+  "suspension_damping": 8,
+  "suspension_limits": [
+    -0.005,
+    0.002
+  ],
+  "ankle_carriage_mass": 0.003,
+  "tibia_tip_clearance": 0.02,
+  "cruise_speed": 0.06,
+  "lateral_speed": 0.02,
+  "flat_swing_height": 0.006,
+  "ripple_speed": 0.02,
+  "wave_speed": 0.022,
+  "motion_acceleration": 0.04,
+  "map_resolution": 0.01,
+  "footprint_margin": 0.005,
+  "map_window": 1.2,
+  "map_max_age": 5.0,
+  "contact_debounce": 0.016,
+  "sensor_max_range": 1.5,
+  "obstacle_stop_distance": 0.55,
+  "obstacle_release_distance": 0.7,
+  "camera_size": [
+    320,
+    200
+  ],
+  "camera_period_ms": 128,
+  "terrain_step_height": 0.045,
+  "terrain_cycle_seconds": 12.0,
+  "terrain_step_length": 0.075,
+  "terrain_max_rise": 0.045,
+  "terrain_max_drop": 0.045,
+  "depth_mast_height": 0.22,
+  "depth_size": 128,
+  "aux_depth_size": 96,
+  "aux_depth_offset": 0.12,
+  "aux_depth_enabled": true,
+  "depth_fov": 2.0,
+  "ankle_max_torque": 0.4,
+  "foot_pad_size": [
+    0.038,
+    0.03,
+    0.012
+  ],
+  "gait_periods": {
+    "tripod": 1.6,
+    "ripple": 3.6,
+    "wave": 7.2
+  },
+  "terrain_handover_seconds": 0.1,
+  "adaptive_flat_confirmation_s": 2.5,
+  "adaptive_ripple_confirmation_s": 1.5,
+  "terrain_flat_swing_height": 0.012,
+  "speed_feedback_ratio": 0.8,
+  "gait_duty_factors": {
+    "tripod": 0.6,
+    "ripple": 0.6666666666666666,
+    "wave": 0.8333333333333334
+  },
+  "ankle_shell_radius": 0.008,
+  "terrain_swing_clearance": 0.018,
+  "adaptive_ripple_retry_s": 60.0
+}

@@ -1,0 +1,14 @@
+{
+  "scenario": "forward",
+  "duration": 36,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-flat-robust\\flat\\forward-0.05\\1",
+  "screenshot": false,
+  "run_id": "bb3e691d4a8e4a52bc0b5c323eb76e6d",
+  "webots_port": 57658,
+  "gait": "tripod",
+  "cruise_speed": 0.05,
+  "ripple_speed": 0.05,
+  "wave_speed": 0.05,
+  "snapshots": [],
+  "world_sha256": "1cd859f4fed2176d3c0aa0182d00bc0a6897ce4f29eae9b8e3cb26ec6f13aa47"
+}

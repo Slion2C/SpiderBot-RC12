@@ -1,0 +1,90 @@
+[
+  {
+    "scenario": "backward",
+    "passed": true,
+    "checks": {
+      "no_controller_fault": true,
+      "no_body_ground_contact": true,
+      "no_tipping": true,
+      "joint_limits": true,
+      "no_nonfoot_ground_contact": true,
+      "no_self_collision": true,
+      "penetration_under_05mm": true,
+      "completed_duration": true,
+      "no_recovery_safe_stop": true,
+      "backward_010m": true,
+      "stop_six_feet": true,
+      "stop_drift_2mm": true,
+      "swing_three_supports": true,
+      "swing_support_margin_5mm": true,
+      "camera_frames": true,
+      "range_values_valid": true,
+      "estimate_height_drift_5mm": true,
+      "geometry_penetration_limit": true,
+      "speed_90percent": true,
+      "lateral_20mm": true,
+      "reference_idle_under10percent": true,
+      "tracking_p95_5deg": true,
+      "tracking_max_12deg": true,
+      "flat_tilt_5deg": true,
+      "depth_plane_p95_3mm": true
+    },
+    "faults": [],
+    "duration_s": 36.0,
+    "requested_duration_s": 36,
+    "delta_x_m": -1.1621811351824667,
+    "delta_yaw_deg": 0.07503895546737246,
+    "max_tilt_deg": 0.172342472636744,
+    "min_swing_support_margin_m": 0.07154376943039359,
+    "max_abs_torque_Nm": 1.4136160790465435,
+    "max_joint_error_deg": 3.645505682108527,
+    "min_foot_surface_z": -0.0001177179293326315,
+    "delta_y_m": 0.0020635902746556274,
+    "avoidance_turns": 0,
+    "min_obstacle_clearance_m": 98.988,
+    "end_x_m": -1.1839021442904247,
+    "body_z_range_m": [
+      0.117182605337412,
+      0.11897773347852703
+    ],
+    "total_progress_m": -1.1839021954703428,
+    "terrain_steps": 108,
+    "parameters": {
+      "max_torque": 2.4,
+      "mass_scale": 1.0,
+      "friction": 0.8
+    },
+    "csv": "${PROJECT_ROOT}\\results\\rc12-release-flat-robust\\flat\\backward-0.04\\1\\backward.csv",
+    "metrics": {
+      "estimated_height_error_max_m": 0.000265207385218999,
+      "estimated_height_error_p95_m": 0.00016813508980509373,
+      "joint_error_p95_deg": 2.268167005871714,
+      "joint_error_max_deg": 3.645505682108527,
+      "geometry_penetration_max_m": 0.00013727941266269625,
+      "reference_idle_ratio": 0,
+      "full_rate_samples": 4251,
+      "event_count": 146,
+      "any_joint_saturation_ratio": 0,
+      "longest_any_joint_saturation_s": 0.0,
+      "truth_path_length_m": 1.1875478685056677,
+      "truth_mean_path_speed_m_s": 0.03492787848546081,
+      "steady_speed_m_s": 0.03939659365167017,
+      "lateral_excursion_m": 0.0018943850481426393,
+      "stops": [
+        {
+          "time": 32.016,
+          "response_s": 0.0,
+          "settled_s": 0.7280000000000015
+        }
+      ],
+      "controller_wall_ms_p95": 27.23409999452997,
+      "controller_wall_ms_mean": 6.053023406410017,
+      "speed_feedback_failures_max": 0,
+      "suspension_stop_ratio": 0,
+      "truth_forward_velocity_mean_m_s": 0.03939749702870294,
+      "estimated_forward_velocity_mean_m_s": 0.039960019563108046,
+      "physical_depth_plane_p95_m": 0.0001972737737630792
+    },
+    "run_id": "4231fdcfa94d48cc9720d11d284c6458"
+  }
+]

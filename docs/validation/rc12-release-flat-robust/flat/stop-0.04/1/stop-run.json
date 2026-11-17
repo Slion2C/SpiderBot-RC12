@@ -1,0 +1,14 @@
+{
+  "scenario": "stop",
+  "duration": 18,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-flat-robust\\flat\\stop-0.04\\1",
+  "screenshot": false,
+  "run_id": "c63cb472d0164caeb52a92858434a579",
+  "webots_port": 54439,
+  "gait": "tripod",
+  "cruise_speed": 0.04,
+  "ripple_speed": 0.04,
+  "wave_speed": 0.04,
+  "snapshots": [],
+  "world_sha256": "1cfcd4264862d524e2b3f227148fd4459bbd0f633aab64eae26940d08a7b8ee3"
+}

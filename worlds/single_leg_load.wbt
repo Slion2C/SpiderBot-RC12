@@ -1,0 +1,8 @@
+#VRML_SIM R2025a utf8
+EXTERNPROTO "../protos/SingleLeg.proto"
+WorldInfo { basicTimeStep 8 coordinateSystem "ENU" gravity 9.81 randomSeed 42
+ contactProperties [ ContactProperties { material1 "robot" material2 "floor" coulombFriction [ .8 ] softCFM .00001 } ] }
+Viewpoint { position 0.6 -0.55 0.4 orientation -0.1623447999 0.07107962369 0.9841706422 2.32787683 }
+Background { skyColor [ .1 .12 .15 ] } DirectionalLight { direction -.3 .4 -1 intensity 2 }
+Solid { translation 0 0 -.01 contactMaterial "floor" children [ Shape { appearance PBRAppearance { baseColor .4 .4 .4 } geometry Box { size 2 2 .02 } } ] boundingObject Box { size 2 2 .02 } }
+SingleLeg { loadMass 0.57 customData "{\"load_kg\": 0.72, \"result_dir\": \"results/single-leg\"}" }

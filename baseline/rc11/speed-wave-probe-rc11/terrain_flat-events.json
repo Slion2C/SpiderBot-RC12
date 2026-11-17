@@ -1,0 +1,628 @@
+[
+  {
+    "time": 0.016,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 2.24,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 4.016,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 4.352,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 6.168,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 6.5760000000000005,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 8.32,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 8.696,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 10.488,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 10.856,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 12.64,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 12.944,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 14.784,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 14.904,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 14.968,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 15.144,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 16.968,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 17.136,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 17.144000000000002,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 17.528,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 17.536,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 4,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 17.568,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 19.312,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 19.768,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 21.536,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 21.632,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 21.752,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 21.824,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 21.864,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 21.96,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 23.736,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 23.888,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 23.968,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 24.144000000000002,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 24.216,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 4,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 24.256,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 25.976,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 26.128,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 26.16,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 26.416,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 28.16,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 28.288,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 28.400000000000002,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 28.456,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 28.52,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 28.616,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.408,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.504,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.632,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.688000000000002,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.808,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.872,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 4,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 30.952,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 32.632,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  },
+  {
+    "time": 32.784,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 5,
+    "recovery": "WALK",
+    "blocked": "",
+    "contact_pairs": [
+      {
+        "id": 783,
+        "point": [
+          0.2871732676834485,
+          -0.1769043881880734,
+          -1.3411498849171671e-06
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 783,
+        "point": [
+          0.2577553514192899,
+          -0.18278539172971597,
+          -1.206458881982883e-06
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 661,
+        "point": [
+          0.43022405760045473,
+          -0.12157639539237056,
+          -5.028029914332099e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 661,
+        "point": [
+          0.408077457559004,
+          -0.1418131961919942,
+          -4.836796474241845e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 539,
+        "point": [
+          0.07661885937950762,
+          0.1743045244674317,
+          -7.586268908239824e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 539,
+        "point": [
+          0.05346030615144662,
+          0.1552340915310451,
+          -7.156542888402118e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 417,
+        "point": [
+          0.20762042854616775,
+          0.218136419302079,
+          -5.566733638114052e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 417,
+        "point": [
+          0.23717269153291728,
+          0.22330011491269658,
+          -5.029622259580813e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 417,
+        "point": [
+          0.21416110965206467,
+          0.18070355285361928,
+          -2.0632870155121164e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 417,
+        "point": [
+          0.2437133726388142,
+          0.18586724846423686,
+          -1.526175636978877e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 295,
+        "point": [
+          0.47650708646548684,
+          0.12493018220828452,
+          -3.751607254853795e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      },
+      {
+        "id": 295,
+        "point": [
+          0.4606942648254903,
+          0.15042439080075634,
+          -2.1643687088054864e-07
+        ],
+        "ground": true,
+        "nearest_external_m": 0.0
+      }
+    ]
+  },
+  {
+    "time": 32.816,
+    "nonfoot": 0,
+    "self_collision": 0,
+    "fault": "",
+    "ground_feet": 6,
+    "recovery": "WALK",
+    "blocked": ""
+  }
+]

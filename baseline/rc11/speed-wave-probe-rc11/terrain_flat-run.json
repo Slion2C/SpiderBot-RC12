@@ -1,0 +1,12 @@
+{
+  "scenario": "terrain_flat",
+  "duration": 36.0,
+  "result_dir": "${PROJECT_ROOT}\\results\\speed-wave-probe-rc11",
+  "screenshot": false,
+  "run_id": "0b3929c516a04be8bd00edf8481267e6",
+  "webots_port": 51322,
+  "gait": "wave",
+  "snapshots": [],
+  "required_progress": 0.1,
+  "world_sha256": "5f38b3432b024b1f8214c7265561d41f17ea5639398ad802ae86c0ec0c97495f"
+}

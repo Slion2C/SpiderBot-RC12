@@ -1,0 +1,12 @@
+{
+  "scenario": "terrain_flat",
+  "duration": 62,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\flat-ripple\\1",
+  "screenshot": false,
+  "run_id": "42eaaaa05f0b4bc88e38641b12074780",
+  "webots_port": 57005,
+  "gait": "ripple",
+  "snapshots": [],
+  "required_progress": 0.1,
+  "world_sha256": "54e649f05cc7037ca81ea4055dfffa83a7a5b8bc7a244ff076db6ed949fddb53"
+}

@@ -1,0 +1,128 @@
+#VRML_SIM R2025a utf8
+EXTERNPROTO "../protos/SpiderBot.proto"
+WorldInfo { title "SpiderBot HEX-24 Terrain Recon" basicTimeStep 8
+  coordinateSystem "ENU" gravity 9.81 randomSeed 42
+  contactProperties [ ContactProperties { material1 "robot" material2 "floor"
+    coulombFriction [ 0.8 ] bounce 0 softCFM 0.00001
+    bumpSound "" rollSound "" slideSound "" } ]
+}
+Viewpoint { position 0.85 -1.05 0.75 orientation -0.2094286832 0.09991256247 0.9727060741 2.272638704
+  near 0.005 follow "SpiderBot" }
+Background { skyColor [ .10 .12 .15 ] }
+DirectionalLight { direction -.3 .4 -1 intensity 1.8 castShadows TRUE }
+DirectionalLight { direction .5 -.5 -1 intensity .7 }
+DEF FLOOR Solid { translation 0 0 -0.16 name "floor" contactMaterial "floor"
+  children [ Shape { appearance PBRAppearance { baseColor .38 .41 .43 roughness 0.7 metalness 0.2 }
+    geometry Box { size 12 12 .02 } } ]
+  boundingObject Box { size 12 12 .02 }
+}
+Group { children [ Pose { translation 0 -3 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation -3 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 -2.5 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation -2.5 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 -2 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation -2 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 -1.5 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation -1.5 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 -1 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation -1 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 -0.5 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation -0.5 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 0 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 0.5 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 0.5 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 1 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 1 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 1.5 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 1.5 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 2 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 2 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 2.5 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 2.5 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] }Pose { translation 0 3 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 6 0.002 0.0002 } } ] }Pose { translation 3 0 0.00015 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .44 .47 .48 roughness 0.7 metalness 0.2 } geometry Box { size 0.002 6 0.0002 } } ] } ] }
+DEF TERRAIN_0 Solid { translation -0.5 0 -0.075 name "terrain_0" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 5.0 1.6 0.15 } } ]
+          boundingObject Box { size 5.0 1.6 0.15 } }DEF TERRAIN_1 Solid { translation 3.04 0 -0.075 name "terrain_1" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 2.0 1.6 0.15 } } ]
+          boundingObject Box { size 2.0 1.6 0.15 } }DEF TERRAIN_2 Solid { translation 0.65 0 -0.06 name "terrain_2" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.55 1.0 0.18 } } ]
+          boundingObject Box { size 0.55 1.0 0.18 } }DEF TERRAIN_3 Solid { translation 1.25 -0.24 -0.06482412872230005 name "terrain_3" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1703517425553999 } } ]
+          boundingObject Box { size 0.115 0.105 0.1703517425553999 } }DEF TERRAIN_4 Solid { translation 1.25 -0.12 -0.06254647378305056 name "terrain_4" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17490705243389887 } } ]
+          boundingObject Box { size 0.115 0.105 0.17490705243389887 } }DEF TERRAIN_5 Solid { translation 1.25 0 -0.061316041805408984 name "terrain_5" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17736791638918203 } } ]
+          boundingObject Box { size 0.115 0.105 0.17736791638918203 } }DEF TERRAIN_6 Solid { translation 1.25 0.12 -0.06668299697788427 name "terrain_6" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16663400604423145 } } ]
+          boundingObject Box { size 0.115 0.105 0.16663400604423145 } }DEF TERRAIN_7 Solid { translation 1.25 0.24 -0.06287114049761637 name "terrain_7" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17425771900476725 } } ]
+          boundingObject Box { size 0.115 0.105 0.17425771900476725 } }DEF TERRAIN_8 Solid { translation 1.38 -0.24 -0.0633662410652527 name "terrain_8" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1732675178694946 } } ]
+          boundingObject Box { size 0.115 0.105 0.1732675178694946 } }DEF TERRAIN_9 Solid { translation 1.38 -0.12 -0.06370893554220936 name "terrain_9" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17258212891558128 } } ]
+          boundingObject Box { size 0.115 0.105 0.17258212891558128 } }DEF TERRAIN_10 Solid { translation 1.38 0 -0.0681187036086623 name "terrain_10" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16376259278267538 } } ]
+          boundingObject Box { size 0.115 0.105 0.16376259278267538 } }DEF TERRAIN_11 Solid { translation 1.38 0.12 -0.06878450576967578 name "terrain_11" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16243098846064843 } } ]
+          boundingObject Box { size 0.115 0.105 0.16243098846064843 } }DEF TERRAIN_12 Solid { translation 1.38 0.24 -0.06592663116364561 name "terrain_12" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16814673767270877 } } ]
+          boundingObject Box { size 0.115 0.105 0.16814673767270877 } }DEF TERRAIN_13 Solid { translation 1.51 -0.24 -0.06302883843066892 name "terrain_13" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17394232313866215 } } ]
+          boundingObject Box { size 0.115 0.105 0.17394232313866215 } }DEF TERRAIN_14 Solid { translation 1.51 -0.12 -0.06698092985989422 name "terrain_14" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16603814028021155 } } ]
+          boundingObject Box { size 0.115 0.105 0.16603814028021155 } }DEF TERRAIN_15 Solid { translation 1.51 0 -0.06498717863545572 name "terrain_15" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17002564272908854 } } ]
+          boundingObject Box { size 0.115 0.105 0.17002564272908854 } }DEF TERRAIN_16 Solid { translation 1.51 0.12 -0.066460519275634 name "terrain_16" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.167078961448732 } } ]
+          boundingObject Box { size 0.115 0.105 0.167078961448732 } }DEF TERRAIN_17 Solid { translation 1.51 0.24 -0.06222937752697261 name "terrain_17" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17554124494605478 } } ]
+          boundingObject Box { size 0.115 0.105 0.17554124494605478 } }DEF TERRAIN_18 Solid { translation 1.6400000000000001 -0.24 -0.06143844868396088 name "terrain_18" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17712310263207823 } } ]
+          boundingObject Box { size 0.115 0.105 0.17712310263207823 } }DEF TERRAIN_19 Solid { translation 1.6400000000000001 -0.12 -0.06578727250471464 name "terrain_19" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1684254549905707 } } ]
+          boundingObject Box { size 0.115 0.105 0.1684254549905707 } }DEF TERRAIN_20 Solid { translation 1.6400000000000001 0 -0.06101242395930383 name "terrain_20" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17797515208139233 } } ]
+          boundingObject Box { size 0.115 0.105 0.17797515208139233 } }DEF TERRAIN_21 Solid { translation 1.6400000000000001 0.12 -0.06850245766998042 name "terrain_21" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16299508466003915 } } ]
+          boundingObject Box { size 0.115 0.105 0.16299508466003915 } }DEF TERRAIN_22 Solid { translation 1.6400000000000001 0.24 -0.06249912799646708 name "terrain_22" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17500174400706583 } } ]
+          boundingObject Box { size 0.115 0.105 0.17500174400706583 } }DEF TERRAIN_23 Solid { translation 1.77 -0.24 -0.06199746798297375 name "terrain_23" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17600506403405247 } } ]
+          boundingObject Box { size 0.115 0.105 0.17600506403405247 } }DEF TERRAIN_24 Solid { translation 1.77 -0.12 -0.06779267615778416 name "terrain_24" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16441464768443168 } } ]
+          boundingObject Box { size 0.115 0.105 0.16441464768443168 } }DEF TERRAIN_25 Solid { translation 1.77 0 -0.06335545107526439 name "terrain_25" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17328909784947122 } } ]
+          boundingObject Box { size 0.115 0.105 0.17328909784947122 } }DEF TERRAIN_26 Solid { translation 1.77 0.12 -0.06452886505116259 name "terrain_26" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1709422698976748 } } ]
+          boundingObject Box { size 0.115 0.105 0.1709422698976748 } }DEF TERRAIN_27 Solid { translation 1.77 0.24 -0.061358497101913045 name "terrain_27" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1772830057961739 } } ]
+          boundingObject Box { size 0.115 0.105 0.1772830057961739 } }DEF TERRAIN_28 Solid { translation 1.9 -0.24 -0.06731991992407822 name "terrain_28" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.16536016015184354 } } ]
+          boundingObject Box { size 0.115 0.105 0.16536016015184354 } }DEF TERRAIN_29 Solid { translation 1.9 -0.12 -0.06468029319503901 name "terrain_29" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17063941360992196 } } ]
+          boundingObject Box { size 0.115 0.105 0.17063941360992196 } }DEF TERRAIN_30 Solid { translation 1.9 0 -0.0619403511455304 name "terrain_30" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1761192977089392 } } ]
+          boundingObject Box { size 0.115 0.105 0.1761192977089392 } }DEF TERRAIN_31 Solid { translation 1.9 0.12 -0.06388981455152162 name "terrain_31" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.17222037089695674 } } ]
+          boundingObject Box { size 0.115 0.105 0.17222037089695674 } }DEF TERRAIN_32 Solid { translation 1.9 0.24 -0.06652640376033339 name "terrain_32" contactMaterial "floor"
+          children [ Shape { appearance PBRAppearance { baseColor .36 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.115 0.105 0.1669471924793332 } } ]
+          boundingObject Box { size 0.115 0.105 0.1669471924793332 } }DEF OBSTACLE_0 Solid { translation 2.7 0 0.11
+              name "obstacle_0" contactMaterial "floor"
+              children [ Shape { appearance PBRAppearance { baseColor .64 .35 .16 roughness 0.7 metalness 0.2 } geometry Box { size 0.12 0.16 0.22 } }
+                Pose { translation 0 -0.081 0.044 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .9 .66 .23 roughness 0.7 metalness 0.2 } geometry Box { size 0.122 0.035 0.035 } } ] }
+              ] boundingObject Box { size 0.12 0.16 0.22 } }
+DEF SPIDER SpiderBot { customData "{\"scenario\": \"interactive\", \"terrain\": true, \"terrain_kind\": \"terrain_course\", \"mission_goal\": [3.7, 0.0]}"
+  translation 0 0 0.117
+  rotation 0 0 1 0
+  massScale 1.0
+  torqueLimit 2.4
+}
+Robot { name "test_supervisor" supervisor TRUE controller "test_supervisor"
+  customData "{\"scenario\": \"interactive\", \"terrain\": true, \"terrain_kind\": \"terrain_course\", \"mission_goal\": [3.7, 0.0]}"
+  children [ Emitter { name "command_emitter" channel 1 }
+    Receiver { name "telemetry_receiver" channel 2 } ]
+}

@@ -1,0 +1,76 @@
+{
+  "scenario": "right",
+  "passed": true,
+  "checks": {
+    "no_controller_fault": true,
+    "no_body_ground_contact": true,
+    "no_tipping": true,
+    "joint_limits": true,
+    "no_nonfoot_ground_contact": true,
+    "no_self_collision": true,
+    "penetration_under_05mm": true,
+    "completed_duration": true,
+    "no_recovery_safe_stop": true,
+    "right_45deg": true,
+    "swing_three_supports": true,
+    "swing_support_margin_5mm": true,
+    "camera_frames": true,
+    "range_values_valid": true,
+    "estimate_height_drift_5mm": true,
+    "geometry_penetration_limit": true,
+    "turn_90deg": true
+  },
+  "faults": [],
+  "duration_s": 18.0,
+  "requested_duration_s": 18.0,
+  "delta_x_m": 0.00023554500785108055,
+  "delta_yaw_deg": -92.35085099628353,
+  "max_tilt_deg": 0.10844752735346136,
+  "min_swing_support_margin_m": 0.08585392703007041,
+  "max_abs_torque_Nm": 1.431570387150932,
+  "max_joint_error_deg": 3.3656171204190057,
+  "min_foot_surface_z": -0.00012619512419067766,
+  "delta_y_m": 0.0002701908955181564,
+  "avoidance_turns": 0,
+  "min_obstacle_clearance_m": 98.988,
+  "end_x_m": 0.00023559618776913414,
+  "body_z_range_m": [
+    0.11719538819475583,
+    0.11894745058562783
+  ],
+  "total_progress_m": 0.00023554500785108055,
+  "terrain_steps": 36,
+  "parameters": {
+    "max_torque": 2.4,
+    "mass_scale": 1.0,
+    "friction": 0.8
+  },
+  "csv": "${PROJECT_ROOT}\\results\\rc12-release-flat-robust\\flat\\right-0.04\\1\\right.csv",
+  "metrics": {
+    "estimated_height_error_max_m": 0.0002556757458971326,
+    "estimated_height_error_p95_m": 0.00013931269248944333,
+    "joint_error_p95_deg": 1.7449315940386547,
+    "joint_error_max_deg": 3.3656171204190057,
+    "geometry_penetration_max_m": 0.0001345702579901263,
+    "reference_idle_ratio": null,
+    "full_rate_samples": 2001,
+    "event_count": 36,
+    "any_joint_saturation_ratio": 0,
+    "longest_any_joint_saturation_s": 0.0,
+    "truth_path_length_m": 0.02004756946919676,
+    "truth_mean_path_speed_m_s": 0.0012529730918247974,
+    "stops": [
+      {
+        "time": 12.112,
+        "response_s": 0.0,
+        "settled_s": 0.08800000000000097
+      }
+    ],
+    "controller_wall_ms_p95": 26.755400002002716,
+    "controller_wall_ms_mean": 6.053975961780337,
+    "speed_feedback_failures_max": 0,
+    "suspension_stop_ratio": 0,
+    "physical_depth_plane_p95_m": 0.00014539725341478071
+  },
+  "run_id": "ea2e4f7a3124476faa51d58e4db49e7b"
+}

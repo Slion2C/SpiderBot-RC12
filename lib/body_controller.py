@@ -1,0 +1,85 @@
+"""Bounded body references and full pose inverse kinematics."""
+import math
+from statistics import median
+from frames import to_body,unrotate
+from kinematics import LEGS,BASE_YAW,inverse,body_to_leg,rotate
+
+
+class BodyController:
+    def __init__(self,cfg):
+        self.cfg=cfg
+        self.position=[0.,0.,cfg['stance_height']+cfg['foot_radius']]
+        self.rpy=[0.,0.,0.]
+        self.velocity=[0.,0.,0.]
+        self.limited=''
+        self.initialized=False
+        self.height_override=None
+
+    def update(self,dt,command,state,ground,enabled=True,normal=None,vertical_offset=0.,vertical_rate=None):
+        if not self.initialized:
+            self.position=state.position[:]
+            self.rpy=[0.,0.,state.rpy[2]]
+            self.initialized=True
+        desired=list(command) if enabled else [0.,0.,0.]
+        self.limited=''
+        if math.dist(self.position[:2],state.position[:2])>.030:
+            desired=[0.,0.,0.]
+            self.limited='body_tracking'
+        if abs(math.atan2(math.sin(self.rpy[2]-state.rpy[2]),math.cos(self.rpy[2]-state.rpy[2])))>math.radians(10):
+            desired=[0.,0.,0.]
+            self.limited='yaw_tracking'
+        for i in range(3):
+            rate=self.cfg['motion_acceleration'] if i<2 else .4
+            self.velocity[i]+=max(-rate*dt,min(rate*dt,desired[i]-self.velocity[i]))
+        vx,vy=rotate(self.velocity[0],self.velocity[1],self.rpy[2])
+        self.position[0]+=vx*dt
+        self.position[1]+=vy*dt
+        self.rpy[2]+=self.velocity[2]*dt
+        target=ground+(self.height_override if self.height_override is not None else self.cfg['stance_height'])+self.cfg['foot_radius']+vertical_offset
+        rate=.012 if vertical_rate is None else max(.005,float(vertical_rate))
+        self.position[2]+=max(-rate*dt,min(rate*dt,target-self.position[2]))
+        # Follow half of a measured, persistent slope, bounded to +/-8 degrees.
+        target_rpy=[0.,0.]
+        if normal:
+            n=unrotate(normal,[0.,0.,self.rpy[2]])
+            target_rpy=[-.5*math.atan2(n[1],n[2]),.5*math.atan2(n[0],n[2])]
+        for i in range(2):
+            target=max(-.14,min(.14,target_rpy[i]))
+            self.rpy[i]+=max(-.08*dt,min(.08*dt,target-self.rpy[i]))
+
+    def solve(self,feet,normals,suspensions,measured_pose=None,swing=()):
+        result={}
+        ankles={}
+        for leg,p in feet.items():
+            position,attitude=(measured_pose if measured_pose is not None and leg in swing else (self.position,self.rpy))
+            normal=normals.get(leg,[0,0,1])
+            ankle=[p[i]+self.cfg['foot_pad_size'][2]*normal[i] for i in range(3)]
+            b=to_body(ankle,position,attitude)
+            effective=dict(self.cfg)
+            effective['lengths']=self.cfg['lengths'][:]
+            effective['lengths'][2]+=suspensions[leg]
+            q=inverse(body_to_leg(b,leg,self.cfg),effective)
+            n=unrotate(normal,attitude)
+            radial=n[0]*math.cos(BASE_YAW[leg]+q[0])+n[1]*math.sin(BASE_YAW[leg]+q[0])
+            qa=math.atan2(radial,n[2])-q[1]-q[2]
+            if not -2.9<=qa<=1.3:raise ValueError('ankle_workspace')
+            result[leg]=q
+            ankles[leg]=qa
+        return result,ankles
+
+    def preview(self,feet,normals,suspensions,horizons,velocity,excluded=()):
+        position,rpy=self.position,self.rpy
+        try:
+            for leg,p in feet.items():
+                if leg in excluded:continue
+                for fraction in (.25,.5,.75,1.):
+                    t=horizons[leg]*fraction
+                    x,y=rotate(velocity[0]*t,velocity[1]*t,rpy[2]+velocity[2]*t/2)
+                    self.position=[position[0]+x,position[1]+y,position[2]]
+                    self.rpy=[rpy[0],rpy[1],rpy[2]+velocity[2]*t]
+                    q,_=self.solve({leg:p},{leg:normals[leg]},suspensions)
+                    for angle,(lo,hi) in zip(q[leg],self.cfg['joint_limits_deg']):
+                        if not math.radians(lo+3)<=angle<=math.radians(hi-3):return False
+            return True
+        except ValueError:return False
+        finally:self.position,self.rpy=position,rpy

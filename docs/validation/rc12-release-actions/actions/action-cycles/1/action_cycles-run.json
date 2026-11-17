@@ -1,0 +1,252 @@
+{
+  "scenario": "action_cycles",
+  "duration": 186,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-actions\\actions\\action-cycles\\1",
+  "screenshot": false,
+  "run_id": "e3dbf0b0e69a401b91ba165bd93667c7",
+  "webots_port": 55606,
+  "action_timeline": [
+    {
+      "time": 2.0,
+      "action": "crouch"
+    },
+    {
+      "time": 5.0,
+      "action": "stand"
+    },
+    {
+      "time": 8.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 11.0,
+      "action": "crouch"
+    },
+    {
+      "time": 14.0,
+      "action": "stand"
+    },
+    {
+      "time": 17.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 20.0,
+      "action": "crouch"
+    },
+    {
+      "time": 23.0,
+      "action": "stand"
+    },
+    {
+      "time": 26.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 29.0,
+      "action": "crouch"
+    },
+    {
+      "time": 32.0,
+      "action": "stand"
+    },
+    {
+      "time": 35.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 38.0,
+      "action": "crouch"
+    },
+    {
+      "time": 41.0,
+      "action": "stand"
+    },
+    {
+      "time": 44.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 47.0,
+      "action": "crouch"
+    },
+    {
+      "time": 50.0,
+      "action": "stand"
+    },
+    {
+      "time": 53.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 56.0,
+      "action": "crouch"
+    },
+    {
+      "time": 59.0,
+      "action": "stand"
+    },
+    {
+      "time": 62.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 65.0,
+      "action": "crouch"
+    },
+    {
+      "time": 68.0,
+      "action": "stand"
+    },
+    {
+      "time": 71.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 74.0,
+      "action": "crouch"
+    },
+    {
+      "time": 77.0,
+      "action": "stand"
+    },
+    {
+      "time": 80.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 83.0,
+      "action": "crouch"
+    },
+    {
+      "time": 86.0,
+      "action": "stand"
+    },
+    {
+      "time": 89.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 92.0,
+      "action": "crouch"
+    },
+    {
+      "time": 95.0,
+      "action": "stand"
+    },
+    {
+      "time": 98.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 101.0,
+      "action": "crouch"
+    },
+    {
+      "time": 104.0,
+      "action": "stand"
+    },
+    {
+      "time": 107.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 110.0,
+      "action": "crouch"
+    },
+    {
+      "time": 113.0,
+      "action": "stand"
+    },
+    {
+      "time": 116.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 119.0,
+      "action": "crouch"
+    },
+    {
+      "time": 122.0,
+      "action": "stand"
+    },
+    {
+      "time": 125.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 128.0,
+      "action": "crouch"
+    },
+    {
+      "time": 131.0,
+      "action": "stand"
+    },
+    {
+      "time": 134.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 137.0,
+      "action": "crouch"
+    },
+    {
+      "time": 140.0,
+      "action": "stand"
+    },
+    {
+      "time": 143.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 146.0,
+      "action": "crouch"
+    },
+    {
+      "time": 149.0,
+      "action": "stand"
+    },
+    {
+      "time": 152.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 155.0,
+      "action": "crouch"
+    },
+    {
+      "time": 158.0,
+      "action": "stand"
+    },
+    {
+      "time": 161.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 164.0,
+      "action": "crouch"
+    },
+    {
+      "time": 167.0,
+      "action": "stand"
+    },
+    {
+      "time": 170.0,
+      "action": "body_hop"
+    },
+    {
+      "time": 173.0,
+      "action": "crouch"
+    },
+    {
+      "time": 176.0,
+      "action": "stand"
+    },
+    {
+      "time": 179.0,
+      "action": "body_hop"
+    }
+  ],
+  "snapshots": [],
+  "world_sha256": "10df7eb7d08bda40f141b8eecf93851e044ae5424605d7b4ab731dce6c629546"
+}

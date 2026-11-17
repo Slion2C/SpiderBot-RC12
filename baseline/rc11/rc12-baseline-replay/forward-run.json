@@ -1,0 +1,10 @@
+{
+  "scenario": "forward",
+  "duration": 36.0,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-baseline-replay",
+  "screenshot": false,
+  "run_id": "5166feb4d4be49238607c24cd0c25302",
+  "webots_port": 53315,
+  "snapshots": [],
+  "world_sha256": "2fb0b86acbe47c292b551d7d8ac0639b76836a4dc850704aad2219ea32b0ec61"
+}

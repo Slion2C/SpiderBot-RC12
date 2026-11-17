@@ -1,0 +1,17 @@
+[
+  {
+    "job": "actions/action-cycles",
+    "requested_repetitions": 1,
+    "results": [
+      {
+        "iteration": 1,
+        "passed": true,
+        "returncode": 0,
+        "wall_seconds": 358.4060000000027,
+        "summary": "${PROJECT_ROOT}\\results\\rc12-release-actions\\actions\\action-cycles\\1\\summary.json"
+      }
+    ],
+    "not_run": 0,
+    "finished": true
+  }
+]

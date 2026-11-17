@@ -1,0 +1,2 @@
+# Optional depth projection acceleration; standard-library fallback is supported.
+numpy==2.2.6

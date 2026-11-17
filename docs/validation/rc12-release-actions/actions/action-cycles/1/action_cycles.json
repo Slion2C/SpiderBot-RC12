@@ -1,0 +1,114 @@
+{
+  "scenario": "action_cycles",
+  "passed": true,
+  "checks": {
+    "no_controller_fault": true,
+    "no_body_ground_contact": true,
+    "no_tipping": true,
+    "joint_limits": true,
+    "no_nonfoot_ground_contact": true,
+    "no_self_collision": true,
+    "penetration_under_05mm": true,
+    "completed_duration": true,
+    "no_recovery_safe_stop": true,
+    "camera_frames": true,
+    "range_values_valid": true,
+    "estimate_height_drift_5mm": true,
+    "geometry_penetration_limit": true,
+    "action_was_started": true,
+    "action_completed": true,
+    "action_no_failure": true,
+    "sixty_actions_completed": true,
+    "twenty_each_pose_action": true,
+    "pose_four_contacts": true
+  },
+  "faults": [],
+  "duration_s": 186.0,
+  "requested_duration_s": 186,
+  "delta_x_m": 3.360041364690314e-07,
+  "delta_yaw_deg": 1.6988170007307471e-12,
+  "max_tilt_deg": 0.0028459545722440216,
+  "min_swing_support_margin_m": null,
+  "max_abs_torque_Nm": 0.774553561855653,
+  "max_joint_error_deg": 5.810711473403091,
+  "min_foot_surface_z": -2.655740312024202e-06,
+  "delta_y_m": 3.18883812056638e-12,
+  "avoidance_turns": 0,
+  "min_obstacle_clearance_m": 98.988,
+  "end_x_m": 1.5002895604205452e-06,
+  "body_z_range_m": [
+    0.09332098248624615,
+    0.16304869940013705
+  ],
+  "total_progress_m": 1.4491096423669553e-06,
+  "terrain_steps": 0,
+  "parameters": {
+    "max_torque": 2.4,
+    "mass_scale": 1.0,
+    "friction": 0.8
+  },
+  "csv": "${PROJECT_ROOT}\\results\\rc12-release-actions\\actions\\action-cycles\\1\\action_cycles.csv",
+  "metrics": {
+    "estimated_height_error_max_m": 0.0013440514736444698,
+    "estimated_height_error_p95_m": 0.0008739032746754027,
+    "joint_error_p95_deg": 2.9918234761109077,
+    "joint_error_max_deg": 5.810711473403091,
+    "geometry_penetration_max_m": 4.72145095873483e-06,
+    "reference_idle_ratio": null,
+    "full_rate_samples": 23001,
+    "event_count": 1,
+    "any_joint_saturation_ratio": 0,
+    "longest_any_joint_saturation_s": 0.0,
+    "truth_path_length_m": 0.0021400218527515545,
+    "truth_mean_path_speed_m_s": 1.1630553547562795e-05,
+    "stops": [],
+    "controller_wall_ms_p95": 24.00560000387486,
+    "controller_wall_ms_mean": 5.845798556604376,
+    "speed_feedback_failures_max": 0,
+    "suspension_stop_ratio": 0,
+    "action_results": [
+      [
+        "body_hop",
+        "passed",
+        ""
+      ],
+      [
+        "body_hop",
+        "running",
+        ""
+      ],
+      [
+        "crouch",
+        "passed",
+        ""
+      ],
+      [
+        "crouch",
+        "running",
+        ""
+      ],
+      [
+        "stand",
+        "passed",
+        ""
+      ],
+      [
+        "stand",
+        "running",
+        ""
+      ]
+    ],
+    "truth_max_flight_s": 0.0,
+    "minimum_true_sole_z_m": -2.6556693849006524e-06,
+    "airborne_minimum_true_sole_z_m": null,
+    "landing_peak_foot_force_N": 3.51304959852094,
+    "completed_action_count": 60,
+    "completed_actions_by_name": {
+      "crouch": 20,
+      "stand": 20,
+      "body_hop": 20
+    },
+    "physical_depth_plane_p95_m": 0.0008320217703638166
+  },
+  "run_id": "e3dbf0b0e69a401b91ba165bd93667c7"
+}

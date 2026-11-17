@@ -1,0 +1,16 @@
+{
+  "scenario": "terrain_gap",
+  "duration": 180,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-terrain\\terrain\\terrain_gap\\1",
+  "screenshot": false,
+  "run_id": "e32dbd665c014748ae4e2f0ad4417346",
+  "webots_port": 57237,
+  "snapshots": [],
+  "initial_translation": [
+    0,
+    0,
+    0.142
+  ],
+  "required_progress": 0.75,
+  "world_sha256": "f3ffdb8397c0d9278b77aaee8446b4c3060eb8e1ba2652ccbfc86e90c0f70f33"
+}

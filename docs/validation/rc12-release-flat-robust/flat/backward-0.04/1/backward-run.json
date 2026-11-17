@@ -1,0 +1,14 @@
+{
+  "scenario": "backward",
+  "duration": 36,
+  "result_dir": "${PROJECT_ROOT}\\results\\rc12-release-flat-robust\\flat\\backward-0.04\\1",
+  "screenshot": false,
+  "run_id": "4231fdcfa94d48cc9720d11d284c6458",
+  "webots_port": 59180,
+  "gait": "tripod",
+  "cruise_speed": 0.04,
+  "ripple_speed": 0.04,
+  "wave_speed": 0.04,
+  "snapshots": [],
+  "world_sha256": "ed099faf2865eeec7d7b8c5e92ca815934873282f10271289313b56205717130"
+}

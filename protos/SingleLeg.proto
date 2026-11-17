@@ -1,0 +1,117 @@
+#VRML_SIM R2025a utf8
+# template language: javascript
+PROTO SingleLeg [ field SFFloat massScale 1 field SFFloat torqueLimit 2.4
+ field SFFloat loadMass .45 field SFString customData "{}" ] {
+ Solid { children [ SliderJoint { jointParameters JointParameters { axis 0 0 1 minStop -.04 maxStop .04 dampingConstant .05 }
+ endPoint Robot { translation 0 0 .117 name "Guided leg fixture" supervisor TRUE controller "single_leg_controller"
+ customData IS customData children [
+ Shape { appearance PBRAppearance { baseColor .2 .3 .35 } geometry Box { size .12 .1 .04 } }
+ 
+    Pose { translation 0.0 0.07 0 rotation 0 0 1 1.5707963267948966 children [
+      HingeJoint { jointParameters HingeJointParameters { axis 0 0 1 position 0
+        minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
+        device [
+      RotationalMotor { name "ML_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
+        maxTorque IS torqueLimit maxVelocity 3.5
+        controlPID 20 0 0.1 acceleration 12 sound "" }
+      PositionSensor { name "ML_hip_yaw_sensor" }
+    ]
+        endPoint DEF ML_COXA Solid { name "ML_coxa" contactMaterial "robot"
+          children [ Pose { translation 0.02 0 0 children [
+      Shape { appearance PBRAppearance { baseColor .20 .24 .27 roughness 0.7 metalness 0.2 } geometry Box { size 0.04 0.028 0.028 } }
+    ] } Shape { appearance PBRAppearance { baseColor .16 .19 .21 roughness 0.7 metalness 0.2 } geometry Sphere { radius .018 subdivision 2 } }
+      Pose { translation 0 -.018 0 rotation 1 0 0 1.570796 children [
+        Shape { appearance PBRAppearance { baseColor .55 .58 .58 roughness 0.7 metalness 0.2 } geometry Cylinder { radius .010 height .004 subdivision 12 } } ] }
+            HingeJoint { jointParameters HingeJointParameters { axis 0 1 0 anchor 0.04 0 0
+              position -0.17541918112974209 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
+              device [
+      RotationalMotor { name "ML_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
+        maxTorque IS torqueLimit maxVelocity 3.5
+        controlPID 20 0 0.1 acceleration 12 sound "" }
+      PositionSensor { name "ML_hip_pitch_sensor" }
+    ]
+              endPoint DEF ML_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974209
+                name "ML_femur" contactMaterial "robot"
+                children [ Pose { translation 0.0425 0 0 children [
+      Shape { appearance PBRAppearance { baseColor .39 .43 .43 roughness 0.7 metalness 0.2 } geometry Box { size 0.085 0.028 0.028 } }
+    ] } Shape { appearance PBRAppearance { baseColor .16 .19 .21 roughness 0.7 metalness 0.2 } geometry Sphere { radius .018 subdivision 2 } }
+      Pose { translation 0 -.018 0 rotation 1 0 0 1.570796 children [
+        Shape { appearance PBRAppearance { baseColor .55 .58 .58 roughness 0.7 metalness 0.2 } geometry Cylinder { radius .010 height .004 subdivision 12 } } ] }
+                  Pose { translation 0.0408 0 0.018 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .23 .31 .29 roughness 0.7 metalness 0.2 } geometry Box { size 0.05525 0.032 0.006 } } ] }
+                  HingeJoint { jointParameters HingeJointParameters { axis 0 1 0 anchor 0.085 0 0
+                    position 1.6936541837311259 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
+                    device [
+      RotationalMotor { name "ML_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
+        maxTorque IS torqueLimit maxVelocity 3.5
+        controlPID 20 0 0.1 acceleration 12 sound "" }
+      PositionSensor { name "ML_knee_pitch_sensor" }
+    ]
+                    endPoint DEF ML_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311259
+                      name "ML_tibia_contact" type "bumper" contactMaterial "robot"
+                      children [ Pose { translation 0.049999999999999996 0 0 children [
+      Shape { appearance PBRAppearance { baseColor .16 .20 .22 roughness 0.7 metalness 0.2 } geometry Box { size 0.09999999999999999 0.024 0.024 } }
+    ] } Shape { appearance PBRAppearance { baseColor .16 .19 .21 roughness 0.7 metalness 0.2 } geometry Sphere { radius .018 subdivision 2 } }
+      Pose { translation 0 -.018 0 rotation 1 0 0 1.570796 children [
+        Shape { appearance PBRAppearance { baseColor .55 .58 .58 roughness 0.7 metalness 0.2 } geometry Cylinder { radius .010 height .004 subdivision 12 } } ] }
+                        Pose { translation 0.11 0 0 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .48 .53 .55 roughness 0.7 metalness 0.2 } geometry Box { size 0.02 0.008 0.008 } } ] }
+                        Pose { translation 0.06 -0.014 0 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .38 .52 .50 roughness 0.7 metalness 0.2 } geometry Box { size 0.078 0.006 0.005 } } ] }
+                        SliderJoint { jointParameters JointParameters { axis 1 0 0
+                            minStop -0.005 maxStop 0.002
+                            springConstant 2000 dampingConstant 8 }
+                          device [ PositionSensor { name "ML_suspension_sensor" } ]
+                          endPoint Solid { translation 0.12 0 0 name "ML_ankle_carriage"
+                            children [ Shape { appearance PBRAppearance { baseColor .45 .5 .51 roughness 0.7 metalness 0.2 } geometry Sphere { radius .004 subdivision 2 } }
+                        Hinge2Joint { jointParameters HingeJointParameters { axis 0 1 0
+                            position -1.5182350026013838 minStop -2.9 maxStop 1.3 dampingConstant .003
+                            }
+                          jointParameters2 JointParameters { axis 1 0 0 minStop -.4 maxStop .4 springConstant .12 dampingConstant .008 }
+                          device [ RotationalMotor { name "ML_ankle_pitch" minPosition -2.9 maxPosition 1.3
+                            maxTorque 0.4 maxVelocity 6 controlPID 15 0 0 sound "" }
+                            PositionSensor { name "ML_ankle_pitch_sensor" } ]
+                          device2 [ PositionSensor { name "ML_ankle_roll_sensor" } ]
+                          endPoint Solid { rotation 0 1 0 -1.5182350026013838 name "ML_ankle_shell" children [
+                              Shape { appearance PBRAppearance { baseColor .4 .47 .48 roughness 0.7 metalness 0.2 } geometry Sphere { radius .009 subdivision 2 } }
+                            DEF ML_FOOT TouchSensor {
+                            name "ML_foot_contact" type "force-3d" lookupTable [] contactMaterial "robot" children [
+                              Pose { translation 0 0 -0.003 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .25 .3 .32 roughness 0.7 metalness 0.2 } geometry Box { size 0.028 0.025 0.006 } } ] }
+                              Pose { translation 0 0 -0.009 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .08 .1 .11 roughness 0.7 metalness 0.2 } geometry Box { size 0.038 0.03 0.006 } } ] }
+                              Pose { translation 0.016 -0.011 -0.008 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .48 .53 .5 roughness 0.7 metalness 0.2 } geometry Box { size 0.015 0.005 0.004 } } ] }Pose { translation 0.016 0 -0.008 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .48 .53 .5 roughness 0.7 metalness 0.2 } geometry Box { size 0.015 0.005 0.004 } } ] }Pose { translation 0.016 0.011 -0.008 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .48 .53 .5 roughness 0.7 metalness 0.2 } geometry Box { size 0.015 0.005 0.004 } } ] }
+                              Pose { translation -0.016 0 -0.009 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .12 .16 .17 roughness 0.7 metalness 0.2 } geometry Box { size 0.006 0.026 0.004 } } ] }
+                            ] boundingObject Pose { translation 0 0 -0.006 children [ Box { size 0.038 0.03 0.012 } ] }
+                            physics Physics { density -1 mass %<= fields.massScale.value * 0.014 >% } }
+                          ] boundingObject Sphere { radius .009 } physics Physics { density -1 mass %<= fields.massScale.value * 0.002 >% } }
+                        }
+                            ] boundingObject Sphere { radius .004 } physics Physics { density -1 mass %<= fields.massScale.value * 0.003 >% }
+                          }
+                        }
+                      ]
+                      boundingObject Group { children [
+                        Pose { translation 0.049999999999999996 0 0 children [ Box { size 0.09999999999999999 .024 .024 } ] }
+                        Pose { translation 0.10999999999999999 0 0 children [ Box { size 0.020000000000000004 .008 .008 } ] }
+                      ] }
+                      physics Physics { density -1 mass %<= fields.massScale.value * 0.021 >% }
+                    }
+                  }
+                ]
+                boundingObject Pose { translation 0.0425 0 0 children [ Box { size 0.085 .028 .028 } ] }
+                physics Physics { density -1 mass %<= fields.massScale.value * 0.05 >% }
+              }
+            }
+          ]
+          boundingObject Pose { translation 0.02 0 0 children [ Box { size 0.04 .028 .028 } ] }
+          physics Physics { density -1 mass %<= fields.massScale.value * 0.06 >% }
+        }
+      }
+    ] }
+ ] boundingObject Box { size .12 .1 .04 } physics Physics { density -1 mass IS loadMass } }
+ } ] }
+}
