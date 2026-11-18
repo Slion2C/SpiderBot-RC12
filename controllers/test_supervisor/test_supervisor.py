@@ -79,6 +79,7 @@ fields += ['estimated_x','estimated_y','estimated_z','desired_x','desired_y','de
            'estimate_confident','estimate_uncertainty','support_wait','limit_reason']
 fields += ['geometry_penetration_m','raw_joint_error_deg','swing_legs','bottom_contact']
 fields += ['gate_usable','gate_swing','gate_no_contact','gate_low_load','gate_high_residual','gate_reason']
+fields += ['period_s','period_scale','swing_duration_s','settling_s','due_delta_s','half_cycle_s']
 fields += ['min_footprint_x_m']
 fields += ['gait_switches','stale_depth_rejections','anchor_repairs']+[k+'_map_coverage' for k in LEGS]
 fields += ['aux_depth_active','aux_depth_frames']
@@ -275,6 +276,7 @@ while robot.step(step) != -1:
             suspension_stop=packet.get('suspension_stop',False))
         for k in ('gait_mode','recovery_state','recovery_attempts','estimate_confident','estimate_uncertainty','support_wait','limit_reason','gate_reason'):row[k]=packet.get(k,'')
         for k in ('gate_usable','gate_swing','gate_no_contact','gate_low_load','gate_high_residual'):row[k]=packet.get(k,0)
+        for k in ('period_s','period_scale','swing_duration_s','settling_s','due_delta_s','half_cycle_s'):row[k]=packet.get(k,0.)
         for k in ('gait_switches','stale_depth_rejections','anchor_repairs'):row[k]=packet.get(k,0)
         for k in ('aux_depth_active','aux_depth_frames'):row[k]=packet.get(k,0)
         for leg in LEGS:row[leg+'_map_coverage']=packet.get('map_coverage',{}).get(leg,0.)

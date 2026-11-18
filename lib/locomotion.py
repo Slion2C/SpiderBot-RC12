@@ -41,6 +41,8 @@ class Locomotion:
         self.flat_since=None
         # Last support-gate verdict, decomposed by rejection reason (telemetry only).
         self.gate_diag={'usable':0,'swing':0,'no_contact':0,'low_load':0,'high_residual':0,'size':0,'reason':''}
+        self.stride_period_scale=1.
+        self.timing={'period':0.,'period_scale':1.,'stride_cap':1.,'swing':0.,'settling':0.,'due_delta':0.,'half_cycle':0.}
         self.map_coverage={}
         self.next_adaptation=0.
         self.ground_heights={}
@@ -325,6 +327,15 @@ class Locomotion:
         base_period=self.scheduler.periods.get(self.scheduler.mode,1.6)
         max_period_for_stride=(.064 if self.terrain else .048)/max(1e-4,speed*self.scheduler.beta)
         stride_period_scale=min(1.,max_period_for_stride/base_period)
+        if not self.terrain:
+            # A swing plus the handover must fit inside half a cycle, otherwise every
+            # liftoff slot slips and the cadence drifts down. Never scale the period
+            # below the cadence that the measured swing duration actually allows.
+            swing_ref=max((s.duration for s in self.swings.values()),
+                          default=base_period*(1-self.scheduler.beta))
+            cadence_floor=min(1.,max(.4,2*(swing_ref+.08)/base_period))
+            stride_period_scale=max(cadence_floor,stride_period_scale)
+        self.stride_period_scale=stride_period_scale
         self.scheduler.scale_period(min(self.speed_manager.stride_scale,stride_period_scale))
         handover_time=({'tripod':2,'ripple':3,'wave':6}[self.scheduler.mode]*self.handover) if self.terrain else 0.
         effective_period=self.scheduler.period+handover_time
@@ -507,6 +518,13 @@ class Locomotion:
                 self.recovery.state='SAFE_STOP'
                 self.recovery.reason=('speed_tracking_two_cycles' if not self.swings and all(state.contacts.values())
                                       else 'speed_stop_touchdown_timeout')
+        # Cadence accounting: how much of a half cycle the swing + handover eat.
+        self.timing={'period':self.scheduler.period,'period_scale':self.scheduler.period_scale,
+                     'stride_cap':getattr(self,'stride_period_scale',1.),
+                     'swing':max((s.duration for s in self.swings.values()),default=0.),
+                     'settling':max((d-e for _,_,e,d in self.settling.values()),default=0.),
+                     'due_delta':max(0.,self.scheduler.due-self.scheduler.clock),
+                     'half_cycle':self.scheduler.period/2.}
         return self.last_good,self.last_ankles
 
     @staticmethod

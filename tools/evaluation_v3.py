@@ -62,6 +62,16 @@ def summarize(rows,run,cfg,joint_errors,events):
                                       'high_residual':count_gate('gate_high_residual'),
                                       'no_contact':count_gate('gate_no_contact'),
                                       'swing':count_gate('gate_swing')}
+    # Cadence budget: swing + handover against the available half cycle.
+    if 'half_cycle_s' in aligned and move:
+        def series(field):
+            return [float(r.get(field,0) or 0) for r in move]
+        metrics['cadence_budget']={'period_s_mean':mean(series('period_s')),
+                                   'half_cycle_s_mean':mean(series('half_cycle_s')),
+                                   'swing_s_max':max(series('swing_duration_s')),
+                                   'swing_s_mean':mean(series('swing_duration_s')),
+                                   'settling_s_max':max(series('settling_s')),
+                                   'due_delta_s_mean':mean(series('due_delta_s'))}
     limit=run.get('max_torque',cfg['max_torque'])
     saturated=[r['max_abs_torque_Nm']>=.98*limit for r in measured]
     longest=count=0
