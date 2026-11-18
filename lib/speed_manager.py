@@ -33,6 +33,7 @@ class SpeedManager:
         self.status={}
         self.should_safe_stop=False
         self.direction=None
+        self.eligible_prev=False
 
     def update(self,dt,command,velocity,rpy,period,mode,eligible=True,collision=False,stop_contact=False):
         requested=math.hypot(command.vx,command.vy)
@@ -50,7 +51,13 @@ class SpeedManager:
             self.stride_scale=1.
             self.mode=mode
         self.direction=direction
-        if requested>=.001 and not changed and eligible:
+        # Leaving a wait/protection state restarts the grace ramp: the body is
+        # still accelerating from ~0 and must not be scored against full speed yet.
+        resuming=eligible and not self.eligible_prev
+        self.eligible_prev=eligible
+        if resuming:
+            self.warmup=self.window=self.target_integral=self.actual_integral=0.
+        if requested>=.001 and not changed and eligible and not collision and not stop_contact:
             self.warmup+=dt
             if self.warmup>=max(2.,period):
                 self.window+=dt

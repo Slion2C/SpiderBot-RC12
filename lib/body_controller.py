@@ -50,14 +50,16 @@ class BodyController:
     def solve(self,feet,normals,suspensions,measured_pose=None,swing=()):
         result={}
         ankles={}
+        # One reusable copy per call: only the tibia length varies by suspension.
+        effective=dict(self.cfg)
+        lengths=list(self.cfg['lengths'])
+        effective['lengths']=lengths
         for leg,p in feet.items():
             position,attitude=(measured_pose if measured_pose is not None and leg in swing else (self.position,self.rpy))
             normal=normals.get(leg,[0,0,1])
             ankle=[p[i]+self.cfg['foot_pad_size'][2]*normal[i] for i in range(3)]
             b=to_body(ankle,position,attitude)
-            effective=dict(self.cfg)
-            effective['lengths']=self.cfg['lengths'][:]
-            effective['lengths'][2]+=suspensions[leg]
+            lengths[2]=self.cfg['lengths'][2]+suspensions[leg]
             q=inverse(body_to_leg(b,leg,self.cfg),effective)
             n=unrotate(normal,attitude)
             radial=n[0]*math.cos(BASE_YAW[leg]+q[0])+n[1]*math.sin(BASE_YAW[leg]+q[0])

@@ -74,7 +74,7 @@ def main():
         if args.si:run['si_control']=True
         if args.gait:run['gait']=args.gait
         if args.speed is not None:
-            if not math.isfinite(args.speed) or not 0<args.speed<=.1:raise ValueError('speed range (0,.1] m/s')
+            if not math.isfinite(args.speed) or not 0<args.speed<=1.0:raise ValueError('speed range (0,1.0] m/s')
             run.update(cruise_speed=args.speed,ripple_speed=args.speed,wave_speed=args.speed)
         if args.period is not None:
             if args.gait is None:raise ValueError('--period requires --gait')

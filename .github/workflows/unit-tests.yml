@@ -14,3 +14,5 @@ jobs:
           python-version: '3.11'
       - name: Run controller unit tests
         run: python -m unittest discover -s tests -v
+      - name: Check config and gait summary stay in sync
+        run: python tools/check_config_sync.py

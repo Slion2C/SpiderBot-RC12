@@ -59,15 +59,16 @@ class Swing:
             self.done=True
             self.reflex='early_touch'
             return self.target[:]
-        v=quintic((u-.2)/.6) if self.lift>.02 else quintic(u)
+        staged=self.lift>.02 or abs(self.target[2]-self.start[2])>.012
+        v=quintic((u-.2)/.6) if staged else quintic(u)
         p=[self.start[i]+(self.target[i]-self.start[i])*v for i in range(3)]
         peak=max(self.start[2],self.target[2])+self.lift
-        if self.lift>.02:
+        if staged:
             p[2]=(self.start[2]+(peak-self.start[2])*quintic(u/.35) if u<.35 else
                   peak if u<.65 else peak+(self.target[2]-peak)*quintic((u-.65)/.35))
         else:
-            p[2]=(self.start[2]+(peak-self.start[2])*quintic(u/.4) if u<.4 else
-                  peak+(self.target[2]-peak)*quintic((u-.4)/.6))
+            p[2]=(self.start[2]+(peak-self.start[2])*quintic(u/.5) if u<.5 else
+                  peak+(self.target[2]-peak)*quintic((u-.5)/.5))
         if u>=1:
             if contact and landing:
                 self.target=actual[:]

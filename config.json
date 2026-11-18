@@ -24,7 +24,7 @@
   "stance_radius": 0.13,
   "stance_height": 0.105,
   "max_torque": 2.4,
-  "max_velocity": 3.5,
+  "max_velocity": 5.5,
   "joint_limits_deg": [
     [
       -60,
@@ -52,7 +52,7 @@
     0.0,
     0.1
   ],
-  "motor_acceleration": 20,
+  "motor_acceleration": 40,
   "suspension_spring": 2000,
   "suspension_damping": 8,
   "suspension_limits": [
@@ -61,12 +61,12 @@
   ],
   "ankle_carriage_mass": 0.003,
   "tibia_tip_clearance": 0.02,
-  "cruise_speed": 0.06,
-  "lateral_speed": 0.02,
+  "cruise_speed": 0.08,
+  "lateral_speed": 0.035,
   "flat_swing_height": 0.006,
-  "ripple_speed": 0.02,
-  "wave_speed": 0.022,
-  "motion_acceleration": 0.04,
+  "ripple_speed": 0.023,
+  "wave_speed": 0.026,
+  "motion_acceleration": 0.12,
   "map_resolution": 0.01,
   "footprint_margin": 0.005,
   "map_window": 1.2,
@@ -98,11 +98,11 @@
     0.012
   ],
   "gait_periods": {
-    "tripod": 1.6,
-    "ripple": 3.6,
-    "wave": 7.2
+    "tripod": 1.0,
+    "ripple": 2.4,
+    "wave": 4.8
   },
-  "terrain_handover_seconds": 0.1,
+  "terrain_handover_seconds": 0.05,
   "adaptive_flat_confirmation_s": 2.5,
   "adaptive_ripple_confirmation_s": 1.5,
   "terrain_flat_swing_height": 0.012,

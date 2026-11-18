@@ -93,6 +93,9 @@ fault=''
 next_depth=.064
 saved=False
 photos=0
+camera_last=-1.
+camera_range=0
+image_data=None
 landing_events=[]
 previous_reflexes={}
 depth_disabled=False
@@ -228,7 +231,12 @@ while robot.step(step)!=-1:
     if pending_action and now>=1.0 and state.confident and sum(state.contacts.values())>=4:
         if loco.request_action(pending_action):action_started=True;pending_action=None
         elif now>3:pending_action=None
-    image_data=camera.getImage()
+    if image_data is None or now-camera_last>=cfg['camera_period_ms']/1000.:
+        fresh=camera.getImage()
+        if fresh:
+            image_data=fresh
+            camera_range=max(fresh[0::4])-min(fresh[0::4])
+        camera_last=now
     led.set(3 if fault or loco.recovery.state=='SAFE_STOP' else (2 if auto else 1))
     dq={leg:[(q[leg][i]-last_q[leg][i])/dt if last_q else 0. for i in range(3)] for leg in LEGS}
     last_q={k:v[:] for k,v in q.items()}
@@ -244,7 +252,7 @@ while robot.step(step)!=-1:
     message={'time':now,'command':command,'phase':loco.phase,'fault':fault,'rpy':rpy,
         'ranges':range_values,'mode':'auto' if auto else 'manual','navigation_state':navigator.state,
         'avoidance_turns':navigator.turns,'camera_ready':bool(image_data),
-        'camera_dynamic_range':max(image_data[0::4])-min(image_data[0::4]) if image_data else 0,
+        'camera_dynamic_range':camera_range,
         'terrain_mode':terrain,'terrain_blocked':loco.blocked,'terrain_steps':loco.steps,
         'planned_body_z':loco.body.position[2],'depth_frames':loco.grid.frames,
         'estimated_position':state.position,'estimated_feet':state.feet,'estimated_velocity':state.velocity,
@@ -255,6 +263,9 @@ while robot.step(step)!=-1:
         'action':loco.action.telemetry(),'motion_command':asdict(command_si) if command_si else None,'gait_transition':loco.transition_target,'gait_period_s':loco.scheduler.period,'depth_accelerated':loco.grid.accelerated,
         'limit_reason':loco.body.limited,'contact_residuals':state.residuals,
         'support_wait':loco.wait_reason,
+        'gate_usable':loco.gate_diag.get('usable',0),'gate_swing':loco.gate_diag.get('swing',0),
+        'gate_no_contact':loco.gate_diag.get('no_contact',0),'gate_low_load':loco.gate_diag.get('low_load',0),
+        'gate_high_residual':loco.gate_diag.get('high_residual',0),'gate_reason':loco.gate_diag.get('reason',''),
         'map_coverage':loco.map_coverage,
         'stale_depth_rejections':loco.grid.stale_rejections,
         'anchor_repairs':sum(estimator.slip_repairs.values()),

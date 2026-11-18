@@ -127,14 +127,18 @@ class ElevationMap:
                     self.cells[key]=[median(values),.001,now,0,median(values),0]
                 else:self.add(key,median(values),now)
         half=self.cfg['map_window']/2
-        self.cells={k:c for k,c in self.cells.items() if now-c[2]<self.cfg['map_max_age']
-                    and abs(k[0]*self.resolution-position[0])<half and abs(k[1]*self.resolution-position[1])<half}
         self.frames+=1
+        if self.frames%8==0:
+            self.cells={k:c for k,c in self.cells.items() if now-c[2]<self.cfg['map_max_age']
+                        and abs(k[0]*self.resolution-position[0])<half and abs(k[1]*self.resolution-position[1])<half}
         self.last_frame=now
         self.frame_times[sensor]=frame_time
 
     def sample(self,x,y,now,radius=.014):
         kx,ky=self.key(x,y)
+        # The centre cell is always the nearest valid sample when it qualifies.
+        center=self.cells.get((kx,ky))
+        if center and center[4] is None and now-center[2]<self.cfg['map_max_age']:return center
         choices=[]
         for dx in (-1,0,1):
             for dy in (-1,0,1):

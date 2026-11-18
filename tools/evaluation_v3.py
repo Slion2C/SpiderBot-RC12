@@ -52,6 +52,16 @@ def summarize(rows,run,cfg,joint_errors,events):
              'geometry_penetration_max_m':max(r.get('geometry_penetration_m',0) for r in measured),
              'reference_idle_ratio':mean(math.hypot(r['reference_vx'],r['reference_vy'])<cfg['cruise_speed']*.1 for r in move) if move else None,
              'full_rate_samples':len(measured),'event_count':len(events)}
+    # Support-gate decomposition: which rejection reason actually blocks liftoffs.
+    if 'gate_reason' in aligned:
+        def count_gate(field):
+            return sum(1 for r in measured if float(r.get(field,0) or 0)>0)
+        metrics['gate_reason_counts']={k:sum(1 for r in measured if (r.get('gate_reason') or 'unknown')==k)
+                                       for k in ('contacts','support_margin','ok','unknown')}
+        metrics['gate_block_frames']={'low_load':count_gate('gate_low_load'),
+                                      'high_residual':count_gate('gate_high_residual'),
+                                      'no_contact':count_gate('gate_no_contact'),
+                                      'swing':count_gate('gate_swing')}
     limit=run.get('max_torque',cfg['max_torque'])
     saturated=[r['max_abs_torque_Nm']>=.98*limit for r in measured]
     longest=count=0

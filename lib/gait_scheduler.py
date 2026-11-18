@@ -21,7 +21,7 @@ class GaitScheduler:
         self.duties=dict(duties or {})
         if any(name not in SPECS or not SPECS[name][1]<=float(v)<1 for name,v in self.duties.items()):
             raise ValueError('Unsafe gait duty factor')
-        if any(name not in SPECS or not 0.5<=float(value)<=60 for name,value in self.periods.items()):
+        if any(name not in SPECS or not 0.25<=float(value)<=60 for name,value in self.periods.items()):
             raise ValueError('Invalid gait period')
 
     @property
@@ -30,7 +30,7 @@ class GaitScheduler:
     def beta(self):return self.duties.get(self.mode,SPECS[self.mode][1])
 
     def scale_period(self,value):
-        value=max(.7,min(1.,value))
+        value=max(.4,min(1.,value))
         self.due=self.clock+max(0.,self.due-self.clock)*value/self.period_scale
         self.period_scale=value
 

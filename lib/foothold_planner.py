@@ -38,6 +38,8 @@ class FootholdPlanner:
         offsets=sorted(((x*.01,y*.01) for x in range(-6,7) for y in range(-6,7)),key=lambda p:p[0]**2+p[1]**2)
         for dx,dy in offsets:
             x,y=desired[0]+dx,desired[1]+dy
+            center_sample=self.grid.sample(x,y,now)
+            if not center_sample or not -.052<=center_sample[0]-current[2]<=.052:continue
             body_point=to_body([x,y,desired[2]],body,rpy)
             hx,hy=hip(leg,self.cfg)
             heading=math.atan2(body_point[1]-hy,body_point[0]-hx)+rpy[2]
@@ -85,10 +87,11 @@ class FootholdPlanner:
                     future=[body[0]+future_dx,body[1]+future_dy,body[2]]
                     attitude=[rpy[0],rpy[1],rpy[2]+velocity[2]*t]
                     qs.append(inverse(body_to_leg(to_body(ankle,future,attitude),leg,self.cfg),self.cfg))
-                velocities=[[(b-a)/.025 for a,b in zip(u,v)] for u,v in zip(qs,qs[1:])]
-                accelerations=[[(b-a)/.025 for a,b in zip(u,v)] for u,v in zip(velocities,velocities[1:])]
-                duration=max(1.5*max(abs(v) for row in velocities for v in row)/self.cfg['max_velocity'],
-                             math.sqrt(1.5*max(abs(v) for row in accelerations for v in row)/self.cfg['motor_acceleration']))
+                sample_dt=nominal_duration/40
+                velocities=[[(b-a)/sample_dt for a,b in zip(u,v)] for u,v in zip(qs,qs[1:])]
+                accelerations=[[(b-a)/sample_dt for a,b in zip(u,v)] for u,v in zip(velocities,velocities[1:])]
+                duration=nominal_duration*max(1.,1.15*max(abs(v) for row in velocities for v in row)/self.cfg['max_velocity'],
+                             math.sqrt(1.15*max(abs(v) for row in accelerations for v in row)/self.cfg['motor_acceleration']))
                 if duration>4:continue
                 if stance_duration:
                     for fraction in (0.,.25,.5,.75,1.):

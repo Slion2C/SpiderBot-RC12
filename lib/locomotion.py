@@ -39,6 +39,8 @@ class Locomotion:
         self.probe_bases={}
         self.wait_reason=''
         self.flat_since=None
+        # Last support-gate verdict, decomposed by rejection reason (telemetry only).
+        self.gate_diag={'usable':0,'swing':0,'no_contact':0,'low_load':0,'high_residual':0,'size':0,'reason':''}
         self.map_coverage={}
         self.next_adaptation=0.
         self.ground_heights={}
@@ -114,9 +116,13 @@ class Locomotion:
             if mc.gait_hint:self.request_gait(mc.gait_hint)
             if mc.target_height is not None:
                 self.body.height_override=max(.08,min(.14,mc.target_height))
-            speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.mode]
-            command=[max(-1.,min(1.,mc.vx/speed)),max(-1.,min(1.,mc.wz/(.08 if self.terrain else .16))),
-                     max(-1.,min(1.,mc.vy/min(speed,self.cfg.get('lateral_speed',.02))))]
+            base_speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.mode]
+            speed=max(base_speed,abs(mc.vx)) if not self.terrain else base_speed
+            turn_max=.12 if self.terrain else max(.25,abs(mc.wz))
+            lat_max=min(speed,max(self.cfg.get('lateral_speed',.035),abs(mc.vy)))
+            command=[max(-1.,min(1.,mc.vx/speed)) if speed>1e-6 else 0.,
+                     max(-1.,min(1.,mc.wz/turn_max)) if turn_max>1e-6 else 0.,
+                     max(-1.,min(1.,mc.vy/lat_max)) if lat_max>1e-6 else 0.]
             if mc.stop_requested:command=[0.,0.,0.]
         if self.action.active or self.action.completed:
             action_was_active=self.action.active
@@ -137,7 +143,11 @@ class Locomotion:
                     self.swings[leg]=Swing(self.feet[leg],s.target,1.4,self.cfg.get('flat_swing_height',.006),s.normal)
         self.was_moving=moving
         for leg,(start,anchor,elapsed,duration) in list(self.settling.items()):
-            if elapsed+dt>=duration:del self.settling[leg]
+            # Flat ground: release as soon as the landed foot is debounced and
+            # actually carrying load, so the 80 ms window never eats the half cycle.
+            early_settled=(not self.terrain and elapsed+dt>=.024 and state.contacts.get(leg,False)
+                           and (not loads or loads.get(leg,0.)>=.4))
+            if elapsed+dt>=duration or early_settled:del self.settling[leg]
             else:self.settling[leg]=(start,anchor,elapsed+dt,duration)
         if not self.ready:
             self.feet={k:p[:] for k,p in state.feet.items()}
@@ -219,7 +229,10 @@ class Locomotion:
                     # foot whenever body tracking has a yaw/pitch offset.
                     support_anchor=[compatible[0],compatible[1],swing.target[2]]
                     self.settling[leg]=(compatible,support_anchor,0.,self.handover)
-                else:self.settling[leg]=(prior,swing.target[:],0.,.08)
+                # Flat ground needs the measured 80 ms load-transfer window: 30 ms
+                # closes the three-support gate before the landed foot carries
+                # load and stalls the gait. Terrain keeps the short handover.
+                else:self.settling[leg]=(prior,swing.target[:],0.,.03 if self.terrain else .08)
                 self.feet[leg]=support_anchor[:] if self.terrain else swing.target[:]
                 self.stance_heights[leg]=self.feet[leg][2]
                 self.feet[leg][2]-=.0015
@@ -302,25 +315,36 @@ class Locomotion:
             self.transition_legs=sorted(LEGS,key=lambda k:math.dist(state.feet[k][:2],
                 to_local(neutral(k,self.cfg),state.position,state.rpy)[:2]),reverse=True)
         self.transitioning=self.transition_target is not None
-        self.scheduler.scale_period(self.speed_manager.stride_scale)
         speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.mode]
+        if self.physical_command and not self.terrain:
+            speed=max(speed,abs(self.physical_command.vx))
         if self.terrain:speed*=self.terrain_speed_scale
         requested_speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.requested]
-        speed=min(speed,requested_speed)
+        if not (self.physical_command and not self.terrain):
+            speed=min(speed,requested_speed)
+        base_period=self.scheduler.periods.get(self.scheduler.mode,1.6)
+        max_period_for_stride=(.064 if self.terrain else .048)/max(1e-4,speed*self.scheduler.beta)
+        stride_period_scale=min(1.,max_period_for_stride/base_period)
+        self.scheduler.scale_period(min(self.speed_manager.stride_scale,stride_period_scale))
         handover_time=({'tripod':2,'ripple':3,'wave':6}[self.scheduler.mode]*self.handover) if self.terrain else 0.
         effective_period=self.scheduler.period+handover_time
         if self.terrain:speed*=self.scheduler.period/effective_period
-        target_speed=speed
         if self.swings:
-            nominal=self.scheduler.period*(1-self.scheduler.beta)
+            nominal=base_period*stride_period_scale*(1-self.scheduler.beta)
             speed*=min(1.,nominal/max(s.duration for s in self.swings.values()))
-        physical=MotionCommand.from_legacy(command,speed,min(speed,self.cfg.get('lateral_speed',.020)),.08 if self.terrain else .16)
+        target_speed=speed
+        # Joint phase lag under the position controller costs ~4.5% of the true
+        # body speed; command it back on flat ground only, still preview-gated.
+        drive_speed=speed if self.terrain else speed*1.045
+        turn_rate=.12 if self.terrain else (max(.25,abs(self.physical_command.wz)) if self.physical_command else .25)
+        lat_rate=min(drive_speed,max(self.cfg.get('lateral_speed',.035),abs(self.physical_command.vy) if self.physical_command else 0.))
+        physical=MotionCommand.from_legacy(command,drive_speed,lat_rate,turn_rate)
         collision=any((walls or {}).values())
         self.collision_time=self.collision_time+dt if collision else 0.
         self.suspension_stop=any(v<=self.cfg['suspension_limits'][0]+.0001 or v>=self.cfg['suspension_limits'][1]-.0001 for v in suspensions.values())
-        feedback_command=MotionCommand.from_legacy(command,target_speed,min(target_speed,self.cfg.get('lateral_speed',.020)),.08 if self.terrain else .16)
+        feedback_command=MotionCommand.from_legacy(command,target_speed,lat_rate,turn_rate)
         scale=self.speed_manager.update(dt,feedback_command,state.velocity,state.rpy,self.scheduler.period,self.scheduler.mode,
-            eligible=not self.transitioning and now>2 and state.confident and self.recovery.state=='WALK' and (not self.action.active or self.action.name in self.action.MISSIONS),
+            eligible=not self.transitioning and not self.wait_reason and not self.settling and now>2 and state.confident and self.recovery.state=='WALK' and (not self.action.active or self.action.name in self.action.MISSIONS),
             collision=self.collision_time>.024,stop_contact=self.suspension_stop)
         if self.terrain and not self.manual_gait and self.scheduler.mode=='ripple' and self.speed_manager.cycles_failed:
             self.scheduler.request('wave')
@@ -368,13 +392,28 @@ class Locomotion:
             nonlocal pending_support,pending_margin_target
             if not enabled:return False
             if self.settling:return False
-            points=[state.feet[k] for k in LEGS if k not in group and k not in self.swings and state.contacts[k]
-                    and (not loads or loads[k]>=.35) and getattr(state,'residuals',{}).get(k,0.)<.008]
+            points=[]
+            diag={'usable':0,'swing':0,'no_contact':0,'low_load':0,'high_residual':0,'size':len(LEGS),'reason':''}
+            residuals=getattr(state,'residuals',{})
+            # A 4+ leg support set can legitimately leave one leg nearly unloaded
+            # (weight shift), so only three-leg Tripod keeps the strict 0.35 N bar.
+            min_load=.35 if self.scheduler.mode=='tripod' else .15
+            for k in LEGS:
+                if k in group:continue
+                if k in self.swings:diag['swing']+=1;continue
+                if not state.contacts[k]:diag['no_contact']+=1;continue
+                if loads and loads.get(k,0.)<min_load:diag['low_load']+=1;continue
+                if residuals.get(k,0.)>=.008:diag['high_residual']+=1;continue
+                points.append(state.feet[k]);diag['usable']+=1
+            self.gate_diag=diag
             if len(points)<required:
+                diag['reason']='contacts'
                 self.wait_reason='contacts:'+','.join(k for k in LEGS if state.contacts[k])
                 return False
+            required_margin=min(self.cfg['support_margin'],.012) if len(points)>=4 else self.cfg['support_margin']
             predicted_com=[state.com[i]+self.body.position[i]-state.position[i] for i in range(2)]
-            if margin(points,predicted_com)<self.cfg['support_margin']:
+            if margin(points,predicted_com)<required_margin:
+                diag['reason']='support_margin'
                 pending_support=points
                 self.wait_reason='support_margin'
                 return False
@@ -393,12 +432,14 @@ class Locomotion:
             duration=max(self.scheduler.period*(1-self.scheduler.beta),max(p.get('duration',0.) for p in proposals.values()))
             dx,dy=rotate(velocity[0]*duration,velocity[1]*duration,self.body.rpy[2])
             future_com=[predicted_com[0]+dx,predicted_com[1]+dy]
-            if margin(points,future_com)<self.cfg['support_margin']:
+            if margin(points,future_com)<required_margin:
+                diag['reason']='support_margin'
                 pending_support=points
-                safe_end=support_point(convex_hull(points),future_com,self.cfg['support_margin']+.003)
+                safe_end=support_point(convex_hull(points),future_com,required_margin+.003)
                 pending_margin_target=[safe_end[0]-dx,safe_end[1]-dy]
                 self.wait_reason='support_margin'
                 return False
+            diag['reason']='ok'
             return True
         group=()
         if self.transitioning:
@@ -436,7 +477,7 @@ class Locomotion:
                     offset=[state.com[i]-state.position[i] for i in range(2)]
                     target=pending_margin_target or support_point(convex_hull(pending_support),[self.body.position[i]+offset[i] for i in range(2)],self.cfg['support_margin']+.003)
                     target=[target[i]-offset[i] for i in range(2)]
-                    for i in range(2):self.body.position[i]+=max(-.006*dt,min(.006*dt,target[i]-self.body.position[i]))
+                    for i in range(2):self.body.position[i]+=max(-.018*dt,min(.018*dt,target[i]-self.body.position[i]))
                 except ValueError:self.recovery.hold('support_polygon_infeasible')
         for leg in group:
             p=proposals[leg]

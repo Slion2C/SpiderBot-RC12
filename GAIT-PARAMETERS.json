@@ -8,22 +8,22 @@
   },
   "gaits": {
     "tripod": {
-      "command_speed": 0.06,
-      "period": 1.6,
+      "command_speed": 0.08,
+      "period": 1.0,
       "duty_factor": 0.6,
       "nominal_flat_lift": 0.006,
       "note": "Terrain liftoff, workspace, contact and speed feedback can extend actual periods; this is not measured speed."
     },
     "ripple": {
-      "command_speed": 0.02,
-      "period": 3.6,
+      "command_speed": 0.023,
+      "period": 2.4,
       "duty_factor": 0.6666666666666666,
       "nominal_flat_lift": 0.012,
       "note": "Terrain liftoff, workspace, contact and speed feedback can extend actual periods; this is not measured speed."
     },
     "wave": {
-      "command_speed": 0.022,
-      "period": 7.2,
+      "command_speed": 0.026,
+      "period": 4.8,
       "duty_factor": 0.8333333333333334,
       "nominal_flat_lift": 0.012,
       "note": "Terrain liftoff, workspace, contact and speed feedback can extend actual periods; this is not measured speed."
