@@ -49,6 +49,10 @@ class Locomotion:
         self.stance_heights={}
         self.loss_times={k:0. for k in LEGS}
         self.failed_legs=set()
+        # Legs whose contact bit contradicts measured load for long enough to be
+        # treated as a channel fault: hold stance, never lift, never probe.
+        self.fault_times={k:0. for k in LEGS}
+        self.sensor_fault=set()
         self.force_bias={k:0. for k in LEGS}
         self.settling={}
         self.was_moving=False
@@ -177,11 +181,24 @@ class Locomotion:
             if leg not in self.swings and now>1:
                 if not state.contacts[leg]:
                     self.loss_times[leg]+=dt
-                    if leg not in self.failed_legs:
+                    # A lost bit while the foot still carries load is a channel fault,
+                    # not a floating foot. Probing downward then presses the sole into
+                    # ground, so a sustained conflict switches the leg to fault mode:
+                    # hold stance height, never lift it, never start recovery for it.
+                    if (loads or {}).get(leg,0.)>.15:
+                        self.fault_times[leg]+=dt
+                        if self.fault_times[leg]>=.3:self.sensor_fault.add(leg)
+                    else:self.fault_times[leg]=0.
+                    if leg in self.sensor_fault:
+                        self.feet[leg][2]=self.stance_heights[leg]
+                    elif leg not in self.failed_legs:
                         probing=self.recovery.state=='PROBE'
                         self.feet[leg][2]=max(self.stance_heights[leg]-(.020 if probing else .0045),self.feet[leg][2]-(0. if probing else .012*dt))
-                    if now>2 and self.loss_times[leg]>1:self.recovery.hold('stance_contact_lost:'+leg)
+                    if now>2 and self.loss_times[leg]>1 and leg not in self.sensor_fault:
+                        self.recovery.hold('stance_contact_lost:'+leg)
                 elif not self.previous_contacts[leg]:
+                    self.sensor_fault.discard(leg)
+                    self.fault_times[leg]=0.
                     # A brief contact dropout does not establish a new landing.
                     # Keep horizontal stance anchors to avoid a pose-error ratchet.
                     if leg in self.failed_legs:
@@ -191,7 +208,10 @@ class Locomotion:
                     base=self.stance_heights[leg]
                     target=max(base-.0045,min(base-.0015,state.feet[leg][2]-.0015))
                     self.feet[leg][2]=target
-                if state.contacts[leg]:self.loss_times[leg]=0.
+                if state.contacts[leg]:
+                    self.loss_times[leg]=0.
+                    self.sensor_fault.discard(leg)
+                    self.fault_times[leg]=0.
         self.previous_contacts=state.contacts.copy()
         for leg in LEGS:
             if state.contacts[leg] and leg not in self.swings:
@@ -259,6 +279,7 @@ class Locomotion:
             # explicitly lift/reseat it once: the real swing releases its old
             # anchor. This is part of the same bounded 5-second recovery.
             for leg in LEGS:
+                if leg in self.sensor_fault:continue
                 if state.contacts[leg] or leg in self.recovery_reseated:continue
                 if (loads or {}).get(leg,0.)<.6 or (walls or {}).get(leg,False):continue
                 if margin(supports,state.com[:2])<self.cfg['support_margin']:continue
@@ -387,13 +408,16 @@ class Locomotion:
         self.body.update(dt,velocity,state,current_ground,enabled,normal,self.action_offset,
                          self.action.vertical_rate if self.action.active else None)
         if self.recovery.state=='PROBE' and len(supports)>=3:
-            self.body.position[2]=max(self.probe_origin_z-.003,previous_pose[0][2]-.003*dt)
+            # Slower descent: pressing fast turns the recovery itself into a
+            # penetration source (measured 0.50 mm in fault_foot at 3 mm/s).
+            self.body.position[2]=max(self.probe_origin_z-.003,previous_pose[0][2]-.0015*dt)
             for leg in LEGS:
+                if leg in self.sensor_fault:continue
                 if leg not in self.swings and not state.contacts[leg] and (loads or {}).get(leg,0.)<.6:
                     if (walls or {}).get(leg,False):
                         self.recovery.state='SAFE_STOP';self.recovery.reason='probe_collision:'+leg
                         break
-                    self.feet[leg][2]=max(self.stance_heights[leg]-.020,self.feet[leg][2]-.020*dt)
+                    self.feet[leg][2]=max(self.stance_heights[leg]-.020,self.feet[leg][2]-.008*dt)
 
         proposals={}
         pending_support=[]
@@ -403,6 +427,14 @@ class Locomotion:
             nonlocal pending_support,pending_margin_target
             if not enabled:return False
             if self.settling:return False
+            if self.sensor_fault:
+                faulted=[k for k in group if k in self.sensor_fault]
+                if faulted:
+                    # Never lift a leg whose contact channel contradicts its load;
+                    # try the alternate group instead of stalling the gait.
+                    self.wait_reason='sensor_fault:'+','.join(faulted)
+                    self.scheduler.index+=1
+                    return False
             points=[]
             diag={'usable':0,'swing':0,'no_contact':0,'low_load':0,'high_residual':0,'size':len(LEGS),'reason':''}
             residuals=getattr(state,'residuals',{})
