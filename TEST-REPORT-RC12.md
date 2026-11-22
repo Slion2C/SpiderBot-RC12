@@ -43,7 +43,7 @@
 | 坡面 | `terrain_slope_down_10` | 失败 | 漂移 19.0 mm、摆腿支撑裕量 3.6 mm |
 | 坡面 | `terrain_slope_up_5` / `up_10` | 失败（降速到 0.05 仍失败） | 漂移 13.9 / 47.4 mm；上坡支撑裕量 2.8 / −23.5 mm，出现穿透 1.4 / 1.8 mm |
 | 长跑 | `endurance`（186 s） | **通过（已修复）** | 75.1 mm/s，无恢复停车、无穿透；修复前为穿透 + 安全停车 |
-| 导航 | `auto_nav`（90 s） | 失败 | 17.2 mm/s；`penetration_under_05mm`、`swing_support_margin_5mm`、`geometry_penetration_limit`；恢复原因统计：`insufficient_support` 90 帧、`touchdown_not_found` 81 帧 |
+| 导航 | `auto_nav`（90 s） | 失败（有改善） | 17.2→**20.3 mm/s**；`swing_support_margin_5mm` 已消除；仍剩 `penetration_under_05mm`(1.83 mm)、`geometry_penetration_limit`、`no_recovery_safe_stop`（`probe_collision:RL`） |
 
 四条失败族的定位（均为实测，不含推断）：
 

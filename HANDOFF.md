@@ -261,7 +261,11 @@ Git 不保存 `vendor` 二进制依赖。没有 NumPy 时使用标准库回退�
 
    **`camera_frames` 判据修订（2026-11-22）**：原判据要求**每一帧** `camera_dynamic_range>5`，实测 `endurance` 的低对比帧只有 156/4649（3.4%），其中 3 帧在 t<0.1（首帧未到）、150 帧在 t>179.9（机器人已停下、视野是均匀地面）。该判据把"相机死了"与"场景本身就均匀"混为一谈。现判据：所有帧必须有图像（`camera_ready`），且**机器人被指令行走期间**≥90% 帧有对比度。这是判据精度修正，不涉及任何物理/安全红线。
 
-4. **`auto_nav`（90 s，仍失败）**：17.2 mm/s，失败判据 `penetration_under_05mm`、`swing_support_margin_5mm`、`geometry_penetration_limit`。新增 `recovery_reason` 遥测后定位：`insufficient_support` 90 帧、`touchdown_not_found` 81 帧——导航转向时支撑集不足 + 落脚找不到地面，属转向段的落脚规划问题，不是导航决策本身。下一步应先看转向相位（`navigation_state=turn`）的 `support_wait` 与脚印覆盖率。
+4. **`auto_nav`（90 s，仍失败但已改善）**：17.2→**20.3 mm/s**，`swing_support_margin_5mm` 已消除。
+
+   已修（2026-11-22）：`allowed()` 里"锚点残差 ≥8 mm 的支撑腿"被直接排除，而 Tripod 的备用支撑组正好 3 条腿——**任一条被排除就凑不满 3 条**，`auto_nav` 因此卡在 `wait_reason=contacts` 达 171 帧后安全停车。现改为：先按"接触 + 承重"选支撑，残差只作为降级项，不足 `required` 时用承重但仍带噪声锚点的腿补齐（物理上它们确实是支撑）。
+
+   仍失败：`penetration_under_05mm` 1.83 mm、`geometry_penetration_limit`、`no_recovery_safe_stop`（`probe_collision:RL`，77 帧）。实测最深处在 t≈86.8 s 的 PROBE：一条脚被压到 −18.68 mm。已试两种探测深度约束（相对自身站高、相对当前支撑面），**对 `auto_nav` 数值完全无影响且其中一版使单测失败**，均已回退——说明该穿透不来自 PROBE 下压路径，需要按"哪条腿、哪一个规划源把目标写到了地面以下"逐帧定位。
 
 还需要补的重复量：台阶/沟坎各 10 次（本轮 3 次）、`terrain_course` 1200 s、动作组 10 次、完全离地跳跃。
 

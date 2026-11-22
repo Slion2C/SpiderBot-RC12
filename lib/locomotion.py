@@ -439,6 +439,7 @@ class Locomotion:
                     self.scheduler.index+=1
                     return False
             points=[]
+            noisy=[]
             diag={'usable':0,'swing':0,'no_contact':0,'low_load':0,'high_residual':0,'size':len(LEGS),'reason':''}
             residuals=getattr(state,'residuals',{})
             # A 4+ leg support set can legitimately leave one leg nearly unloaded
@@ -449,8 +450,16 @@ class Locomotion:
                 if k in self.swings:diag['swing']+=1;continue
                 if not state.contacts[k]:diag['no_contact']+=1;continue
                 if loads and loads.get(k,0.)<min_load:diag['low_load']+=1;continue
-                if residuals.get(k,0.)>=.008:diag['high_residual']+=1;continue
+                if residuals.get(k,0.)>=.008:
+                    # A contacting, loaded leg with a noisy anchor is still physical
+                    # support. Keeping it out of the set deadlocked the tripod gait in
+                    # auto_nav: the alternate group is exactly 3 legs, so one rejected
+                    # support left 2 < required and the robot stopped (171 frames).
+                    diag['high_residual']+=1;noisy.append(state.feet[k]);continue
                 points.append(state.feet[k]);diag['usable']+=1
+            if len(points)<required and noisy:
+                points=points+noisy[:required-len(points)]
+                diag['usable']=len(points)
             self.gate_diag=diag
             if len(points)<required:
                 diag['reason']='contacts'
