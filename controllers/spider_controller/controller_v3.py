@@ -175,7 +175,7 @@ while robot.step(step)!=-1:
     if dropout and dropout['start']<=now<=dropout['end']:raw[dropout['leg']]=False
     wall_contact={k:bool(walls[k].getValue()) or lateral[k]>max(.8,2*loads[k]) for k in LEGS}
     rpy=imu.getRollPitchYaw()
-    state=estimator.update(now,dt,rpy,q,qa,qr,suspension,raw,loco.swing_legs)
+    state=estimator.update(now,dt,rpy,q,qa,qr,suspension,raw,loco.swing_legs,loco.ground_hint)
     if now+1e-8>=next_depth:
         pose,orientation=state.pose_at(next_depth)
         if state.confident and not depth_disabled:

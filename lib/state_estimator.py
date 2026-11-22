@@ -29,7 +29,7 @@ class StateEstimator:
         self.slip_repairs={k:0 for k in LEGS}
         self.last_candidate={}
 
-    def update(self,now,dt,rpy,angles,ankles,rolls,suspensions,raw_contacts,swing=()):
+    def update(self,now,dt,rpy,angles,ankles,rolls,suspensions,raw_contacts,swing=(),ground_hint=None):
         self.reanchored=set()
         self.rpy=list(rpy)
         self.body_feet={leg:foot_body(leg,angles[leg],ankles[leg],rolls[leg],suspensions[leg],self.cfg) for leg in LEGS}
@@ -98,6 +98,11 @@ class StateEstimator:
                 for leg,(z,extent) in offsets.items():
                     if leg in self.anchors:self.anchors[leg][2]=self.flat_plane+extent
         self.velocity=[.85*self.velocity[i]+.15*(self.position[i]-old[i])/dt for i in range(3)]
+        # Bounded pull toward a calibrated absolute ground reference: contact-anchor
+        # odometry alone drifts 15~19 mm per metre climbed.
+        if ground_hint is not None and self.confident:
+            err=ground_hint+self.cfg['stance_height']+self.cfg['foot_radius']-self.position[2]
+            self.position[2]+=max(-.0003,min(.0003,.015*err))
         self.feet={leg:to_local(p,self.position,self.rpy) for leg,p in self.body_feet.items()}
         self.com=to_local(mass_center(angles,ankles,rolls,suspensions,self.cfg),self.position,self.rpy)
         for leg in LEGS:

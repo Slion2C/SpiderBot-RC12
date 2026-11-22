@@ -64,6 +64,8 @@ class Locomotion:
         self.measured_state=None
         self.physical_command=None
         self.no_foothold_time=0.
+        self.ground_hint=None
+        self.next_ground_hint=0.
         self.collision_time=0.
         self.suspension_stop=False
         self.transition_target=None
@@ -296,6 +298,19 @@ class Locomotion:
         # Preserve the latest measured ground under every foot across swing
         # phases; excluding a swinging foot caused false 15 mm height steps.
         current_ground=median(self.ground_heights.values())
+        # Absolute vertical reference from the elevation map, calibrated against the
+        # stance feet. Raw map height carried a 4~6 mm offset (depth mast sits ahead of
+        # the body), which is why bounding the estimate to it left 6 mm of drift.
+        if self.terrain and now>=self.next_ground_hint:
+            self.next_ground_hint=now+.1
+            try:
+                # Skip on confidently flat corridors (the correction only exists for
+                # inclines) and while a contact channel is unreliable.
+                self.ground_hint=(None if (self.corridor_flat or self.sensor_fault)
+                                  else self.map_ground_calibrated(state))
+            except Exception:
+                # A hint must never take the controller down; fall back to no reference.
+                self.ground_hint=None
         if self.terrain and not self.manual_gait and now>2 and now>=self.next_adaptation:
             self.next_adaptation=now+.064
             heights=[p[2] for p in supports]
@@ -575,6 +590,34 @@ class Locomotion:
                      'due_delta':max(0.,self.scheduler.due-self.scheduler.clock),
                      'half_cycle':self.scheduler.period/2.}
         return self.last_good,self.last_ankles
+
+    def map_ground_calibrated(self,state):
+        """Map ground under the body, corrected by the map-vs-stance-feet offset.
+
+        The elevation map is not co-located with the body (the depth mast sits ahead),
+        so its raw height is offset by a few millimetres on a slope. Comparing the map
+        at each stance foot with that foot's estimated height removes that constant.
+        """
+        cells=self.grid.cells
+        if len(cells)<40:return None
+        res=self.grid.resolution
+        px,py=self.body.position[0],self.body.position[1]
+        near=[]
+        for (kx,ky),cell in cells.items():
+            if cell[4] is not None:continue
+            if abs(kx*res-px)>.14 or abs(ky*res-py)>.14:continue
+            near.append(cell[0])
+        if len(near)<12 or max(near)-min(near)>.008:return None
+        base=median(near)
+        deltas=[]
+        for leg in LEGS:
+            if not state.contacts[leg] or leg in self.swings:continue
+            fx,fy=state.feet[leg][0],state.feet[leg][1]
+            cell=cells.get((round(fx/res),round(fy/res)))
+            if cell is None or cell[4] is not None:continue
+            deltas.append(state.feet[leg][2]-cell[0])
+        if len(deltas)<3:return base
+        return base+median(deltas)
 
     @staticmethod
     def support_normal(points):
