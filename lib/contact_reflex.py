@@ -79,13 +79,15 @@ class Swing:
                 self.failure='landing_collision'
                 return self.target[:]
             else:
+                # Search depth is bounded to 6 mm. The old 20 mm search drove a foot
+                # 18.6 mm under the floor in auto_nav when its contact never reported.
                 self.probe+=.020*dt
                 p=self.target[:]
                 p[2]-=self.probe
                 self.reflex='probe'
-                if self.probe>=.020:
-                    self.probe=.020
-                    p[2]=self.target[2]-.020
+                if self.probe>=.006:
+                    self.probe=.006
+                    p[2]=self.target[2]-.006
                     self.target=p[:]
                     self.failed=True
                     self.failure='touchdown_not_found'

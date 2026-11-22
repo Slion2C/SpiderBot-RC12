@@ -265,7 +265,13 @@ Git 不保存 `vendor` 二进制依赖。没有 NumPy 时使用标准库回退�
 
    已修（2026-11-22）：`allowed()` 里"锚点残差 ≥8 mm 的支撑腿"被直接排除，而 Tripod 的备用支撑组正好 3 条腿——**任一条被排除就凑不满 3 条**，`auto_nav` 因此卡在 `wait_reason=contacts` 达 171 帧后安全停车。现改为：先按"接触 + 承重"选支撑，残差只作为降级项，不足 `required` 时用承重但仍带噪声锚点的腿补齐（物理上它们确实是支撑）。
 
-   仍失败：`penetration_under_05mm` 1.83 mm、`geometry_penetration_limit`、`no_recovery_safe_stop`（`probe_collision:RL`，77 帧）。实测最深处在 t≈86.8 s 的 PROBE：一条脚被压到 −18.68 mm。已试两种探测深度约束（相对自身站高、相对当前支撑面），**对 `auto_nav` 数值完全无影响且其中一版使单测失败**，均已回退——说明该穿透不来自 PROBE 下压路径，需要按"哪条腿、哪一个规划源把目标写到了地面以下"逐帧定位。
+   仍失败：`penetration_under_05mm` 1.83 mm 与 `geometry_penetration_limit`（其余判据已通过）。
+
+   已修（2026-11-22，第二轮）：`Swing` 的落地搜索深度由 **20 mm 收紧到 6 mm**。原实现在接触位始终不上报时会把脚一路压到目标下 20 mm，实测 `auto_nav` 出现 **−18.56 mm** 的脚底深度并触发 `probe_collision:RL` 安全停车；收紧后 `no_recovery_safe_stop` 转为通过，速度 20.3 mm/s。
+
+   已排除（勿重复）：PROBE 下压按"自身站高"约束、按"当前支撑面 −6 mm"约束（对 `auto_nav` 数值无影响，其中一版使单测失败）；把落地预压 1.5 mm 降到 0.5 mm（`auto_nav` 22.6 mm/s 但穿透 1.95 mm 更差，平地 75.2→60.7 mm/s 跌破 90% 判据，已回退）。
+
+   剩余 1.83 mm 穿透定位在 **t≈81.5 s 的转向相位**：`FR` 实测 −1.50 mm、计划 −1.18 mm，支撑面中位数 0.00 mm——即转向时脚掌被动/规划深度超出 0.5 mm 限值约 1.3 mm，与落地搜索无关。下一步应看转向时脚掌的 roll/yaw 与 `ankle_roll`，而不是继续改下压路径。
 
 还需要补的重复量：台阶/沟坎各 10 次（本轮 3 次）、`terrain_course` 1200 s、动作组 10 次、完全离地跳跃。
 
