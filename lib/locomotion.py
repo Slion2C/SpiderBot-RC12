@@ -335,7 +335,10 @@ class Locomotion:
             self.transition_target=self.scheduler.requested
             # Real single-leg re-centering preserves stance anchors. Never
             # re-label fast-tripod anchors as a long wave stance instantaneously.
-            self.transition_legs=sorted(LEGS,key=lambda k:math.dist(state.feet[k][:2],
+            # A leg in channel-fault mode can never be lifted, so it is excluded
+            # up front: the switch must still complete on the remaining legs.
+            self.transition_legs=sorted([k for k in LEGS if k not in self.sensor_fault],
+                key=lambda k:math.dist(state.feet[k][:2],
                 to_local(neutral(k,self.cfg),state.position,state.rpy)[:2]),reverse=True)
         self.transitioning=self.transition_target is not None
         speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.mode]
@@ -490,8 +493,13 @@ class Locomotion:
             if moving and enabled and not self.swings and not self.settling and math.hypot(*self.body.velocity[:2])<.002:
                 if self.transition_legs:
                     leg=self.transition_legs[0]
-                    points=[state.feet[k] for k in LEGS if k!=leg and state.contacts[k]]
-                    if len(points)>=5 and margin(points,state.com[:2])>=self.cfg['support_margin']:
+                    if leg in self.sensor_fault:
+                        # Flagged after the switch started: drop it and let the
+                        # remaining legs finish so the transition cannot stall.
+                        self.transition_legs.pop(0)
+                        leg=None
+                    points=[state.feet[k] for k in LEGS if k!=leg and state.contacts[k]] if leg else []
+                    if leg and len(points)>=5 and margin(points,state.com[:2])>=self.cfg['support_margin']:
                         n=neutral(leg,self.cfg)
                         desired=to_local([n[0],n[1],-self.cfg['stance_height']-self.cfg['foot_radius']],state.position,state.rpy)
                         proposal=self.planner.choose(leg,desired,state.feet[leg],state.position,state.rpy,now,self.terrain,

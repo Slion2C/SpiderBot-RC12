@@ -35,7 +35,7 @@
 | 碎石 5 种子 | `terrain_rubble_17/23/41/67/101` | **5/5 通过** | 18.1~18.3 mm/s，倾角 2.1~2.6° |
 | 重复性 | `terrain_gap` ×3、`terrain_steps`(180 s) ×3 | **6/6 通过，逐跑数值完全相同** | 19.4 / 16.6 mm/s |
 | 故障注入 | `fault_depth`、`fault_stale_depth` | 通过 | 2.4 / 4.3 mm/s（降速保守运行） |
-| 故障注入 | `fault_foot`（FL 接触通道丢失） | **部分修复，仍失败** | 8.1 mm/s；穿透 0.809→**0.363 mm**、裕量 −0.6→**+6.4 mm** 已达标；仍剩 `swing_three_supports`（3 帧步态切换单腿回中）与 `estimate_height_drift_5mm`(6.4 mm) |
+| 故障注入 | `fault_foot`（FL 接触通道丢失） | **通过（已修复）** | 11.0 mm/s；穿透 0.363→**0.240 mm**、裕量 62.7 mm、漂移 0.4 mm；修复前 8.3 mm/s、穿透 0.809 mm、裕量 −0.6 mm |
 | 负载/摩擦 | `mass_plus20`、`friction_05` | 通过 | 68.1 / 75.6 mm/s |
 | 扭矩 | `torque_060/120/180` | 3/3 通过 | 72.8 / 75.2 / 75.2 mm/s |
 | 姿态保护 | `tilt_guard` | 通过 | 6 s 内受控停止 |
