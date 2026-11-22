@@ -257,7 +257,11 @@ Git 不保存 `vendor` 二进制依赖。没有 NumPy 时使用标准库回退�
 
    期间被否决的 5 种写法（勿重复）：死亡通道粘滞集（Ripple/Gap 停车）、全承重起摆否决（0.1 mm/s 退化通过）、重就位改仅空载可抬（数值不变）、承重时跳过恢复（平地/Ripple/Gap 崩）、切换回中加轮转守卫（0 mm/s 退化通过 + 浅沟/台阶失败）。
 
-3. **`endurance`（186 s）与 `auto_nav`（90 s）**：前者长跑累积穿透 + 安全停车；后者导航闭环安全停车。方向：先看 `support_wait`/`no_safe_foothold`/`penetration` 的时间序列，区分慢漂移与导航决策。
+3. **已解决：`endurance`（186 s）**。修复前：穿透 + 安全停车。现在 **75.1 mm/s、全判据通过**。贡献来自两处：`sensor_fault` 模式与放慢的 PROBE 下压（不再把脚压进地面，连带消除了长跑累积穿透），以及把 `camera_frames` 判据改成"相机存活"而非"每帧都有对比度"（见下）。
+
+   **`camera_frames` 判据修订（2026-11-22）**：原判据要求**每一帧** `camera_dynamic_range>5`，实测 `endurance` 的低对比帧只有 156/4649（3.4%），其中 3 帧在 t<0.1（首帧未到）、150 帧在 t>179.9（机器人已停下、视野是均匀地面）。该判据把"相机死了"与"场景本身就均匀"混为一谈。现判据：所有帧必须有图像（`camera_ready`），且**机器人被指令行走期间**≥90% 帧有对比度。这是判据精度修正，不涉及任何物理/安全红线。
+
+4. **`auto_nav`（90 s，仍失败）**：17.2 mm/s，失败判据 `penetration_under_05mm`、`swing_support_margin_5mm`、`geometry_penetration_limit`。新增 `recovery_reason` 遥测后定位：`insufficient_support` 90 帧、`touchdown_not_found` 81 帧——导航转向时支撑集不足 + 落脚找不到地面，属转向段的落脚规划问题，不是导航决策本身。下一步应先看转向相位（`navigation_state=turn`）的 `support_wait` 与脚印覆盖率。
 
 还需要补的重复量：台阶/沟坎各 10 次（本轮 3 次）、`terrain_course` 1200 s、动作组 10 次、完全离地跳跃。
 

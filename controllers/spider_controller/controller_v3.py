@@ -260,6 +260,7 @@ while robot.step(step)!=-1:
         'desired_position':loco.body.position,'desired_rpy':loco.body.rpy,'reference_velocity':loco.body.velocity,
         'gait_mode':loco.scheduler.mode,'gait_switches':loco.scheduler.switches,
         'recovery_state':loco.recovery.state,'recovery_attempts':loco.recovery.attempts,
+        'recovery_reason':loco.recovery.reason,
         'action':loco.action.telemetry(),'motion_command':asdict(command_si) if command_si else None,'gait_transition':loco.transition_target,'gait_period_s':loco.scheduler.period,'depth_accelerated':loco.grid.accelerated,
         'limit_reason':loco.body.limited,'contact_residuals':state.residuals,
         'support_wait':loco.wait_reason,
