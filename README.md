@@ -33,8 +33,11 @@ Windows 默认 Webots 路径为 `D:\Webots`。该路径与本机一致；其他�
 python -m unittest discover -s tests -v
 python tools/scan_clearance.py
 python tools/run_tests.py forward backward --gait tripod --speed .06
-python tools/run_rc12_suite.py flat terrain actions robustness --output results/reproduce
+python tools/run_acceptance.py --fast          # 6 场景快速回归，约 10 分钟
+python tools/run_acceptance.py                 # 全部 14 场景，串行，写入 results/acceptance/status.json
 ```
+
+`run_acceptance.py` 逐场串行执行并汇总 `status.json`：**退出码 0 仅当全部场景通过**。请勿并行跑多个 Webots 实例——本机会间歇性出现 "No supervisor result"（`run_tests.py` 已内置单次自动重跑，但仍建议串行）。
 
 测试使用独立 Supervisor 测量真实位姿和接触；普通控制器仅通过关节驱动机器人。质量为 1.8 kg，主关节扭矩 2.4 N·m；配置速度不能替代实测速度。
 
