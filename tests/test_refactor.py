@@ -38,6 +38,23 @@ class RefactorTests(unittest.TestCase):
                 world=to_local(depth_point(u,v,d,n,self.cfg['depth_fov'],self.cfg['depth_mast_height']),pos,rpy)
                 self.assertLess(abs(world[2]),1e-9)
 
+    def test_ground_hint_correction_is_bounded_per_step(self):
+        """A wrong map reference must never move the estimate more than a fraction of a
+        millimetre per 8 ms step; the slope fix relies on this being slow."""
+        e=StateEstimator(self.cfg)
+        anchors={k:[*neutral(k,self.cfg)[:2],0.] for k in LEGS}
+        q={k:[0,0,0] for k in LEGS}
+        zero={k:0. for k in LEGS}
+        contacts={k:True for k in LEGS}
+        rpy=[0.,0.,0.]
+        measured={k:to_body(p,[0,0,.117],rpy) for k,p in anchors.items()}
+        with patch('state_estimator.foot_body',side_effect=lambda leg,*args:measured[leg]):
+            e.update(0.,.008,rpy,q,zero,zero,zero,contacts)
+            before=e.position[2]
+            # Hint 50 mm above the true ground: the correction must stay incremental.
+            e.update(.008,.008,rpy,q,zero,zero,zero,contacts,ground_hint=.05)
+            self.assertLess(abs(e.position[2]-before),.0005)
+
     def test_contact_odometry_follows_measurement_not_plans(self):
         e=StateEstimator(self.cfg)
         anchors={k:[*neutral(k,self.cfg)[:2],0.] for k in LEGS}
