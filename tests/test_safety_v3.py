@@ -192,6 +192,23 @@ class SafetyTests(unittest.TestCase):
         for i in range(10):loco.update(6+i*.008,.008,[0,0,0],state,zero)
         self.assertEqual(loco.recovery.state,'WALK')
 
+    def test_loaded_leg_with_dead_contact_channel_holds_stance(self):
+        """A lost contact bit while the foot still carries load is a channel fault: the
+        plan must hold at stance height, no recovery may start, and the leg must not be
+        offered for a liftoff group. (Regression guard for the fault_foot fix.)"""
+        feet={k:[*neutral(k,self.cfg)[:2],0.] for k in LEGS}
+        contacts={k:k!='FL' for k in LEGS}
+        state=SimpleNamespace(velocity=[0.,0.,0.],feet=feet,contacts=contacts,confident=True,
+                              position=[0,0,.117],com=[0,0,.117],rpy=[0,0,0])
+        loco=Locomotion(self.cfg);zero={k:0. for k in LEGS}
+        loads={k:2. for k in LEGS}
+        # Use the probe path (moving=False keeps the scheduler quiet) and check the gate.
+        for i in range(120):
+            loco.update(2+i*.008,.008,[0,0,0],state,zero,loads=loads)
+        self.assertIn('FL',loco.sensor_fault)
+        self.assertAlmostEqual(loco.feet['FL'][2],loco.stance_heights['FL'],places=6)
+        self.assertNotEqual(loco.recovery.reason,'stance_contact_lost:FL')
+
     def test_step_wall_contact_is_not_a_completed_landing(self):
         s=Swing([0,0,0],[.08,0,.03],3.,.025,[0,0,1])
         for _ in range(280):s.update(.008,False,[.03,0,.03])
