@@ -286,6 +286,20 @@ Git 不保存 `vendor` 二进制依赖。没有 NumPy 时使用标准库回退�
 
 待验证（本轮未跑）：`slope_up_5 / up_10 / down_10`、`endurance`、`auto_nav`。
 
+2026-11-24 补齐验证（全部串行）：
+
+| 场景 | 结果 | 关键数值 |
+|---|---|---|
+| `slope_up_5` | 仍失败 | 漂移 16.9 mm、裕量 0.9 mm、安全停车 |
+| `slope_up_10` | 仍失败 | 漂移 11.5 mm、裕量 −9.7 mm |
+| `slope_down_10` | 仍失败 | 漂移 18.5 mm、裕量 0.4 mm |
+| `endurance` | **通过** | 75.1 mm/s、漂移 1.6 mm |
+| `auto_nav` | 仍失败 | 20.3 mm/s、穿透 1.831 mm（与修复前一致） |
+
+同轮试过 `stance_height +1.5 mm`（想消掉 auto_nav 那 1.8 mm 跟踪下垂穿透）：**穿透 1.831 → 0.497 mm 达标**，但 `auto_nav` 速度从 20.3 掉到 **9.7 mm/s**，并新增 `swing_three_supports` / `swing_support_margin_5mm` 失败；平地与台阶仍通过。净效果为负，已回退（0.1065 → 0.105）。
+
+顺带把 `tests/test_refactor.py` 里写死的 `.117` 站高夹具改为由 `cfg['stance_height']+cfg['foot_radius']` 推导——否则任何站高调整都会让该用例假失败。
+
 第四、五版（2026-11-22，均否决，勿重复）：
 
 | 变体 | 做法 | 结果 |

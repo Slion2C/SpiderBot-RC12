@@ -44,8 +44,11 @@ class RefactorTests(unittest.TestCase):
         q={k:[0,0,0] for k in LEGS}
         zero={k:0. for k in LEGS}
         contacts={k:True for k in LEGS}
+        # Derive the fixture height from the config so the test does not silently depend
+        # on the current stance_height value.
+        z0=self.cfg['stance_height']+self.cfg['foot_radius']
         for t in range(100):
-            actual=[min(t,50)*.0002,0.,.117+min(t,50)*.00004]
+            actual=[min(t,50)*.0002,0.,z0+min(t,50)*.00004]
             rpy=[.1,-.15,.3]
             measured={k:to_body(p,actual,rpy) for k,p in anchors.items()}
             with patch('state_estimator.foot_body',side_effect=lambda leg,*args:measured[leg]):
