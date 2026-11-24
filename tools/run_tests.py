@@ -153,6 +153,21 @@ def main():
         results.append(result)
         (result_dir/"summary.json").write_text(json.dumps(results,indent=2),encoding="utf-8")
         print(json.dumps(result,ensure_ascii=False),flush=True)
+        if result.get("error")=="No supervisor result" and os.environ.get("SPIDER_NO_RETRY")!="1":
+            # A missing supervisor result is a host hiccup, not a scenario verdict (seen
+            # when several Webots instances run at once). Retry this scenario once in a
+            # side directory before it aborts the rest of the batch.
+            side=result_dir/"retry"
+            env=dict(os.environ,SPIDER_NO_RETRY="1")
+            subprocess.run([sys.executable,str(Path(__file__)),name,'--output',str(side)],cwd=ROOT,env=env)
+            summary=side/"summary.json"
+            if summary.exists():
+                retried=json.loads(summary.read_text())
+                if retried and not retried[0].get("error"):
+                    result=retried[0]
+                    results[-1]=result
+                    (result_dir/"summary.json").write_text(json.dumps(results,indent=2),encoding="utf-8")
+                    print(json.dumps(result,ensure_ascii=False),flush=True)
         if result.get("error"):
             break
     print(f"Results: {result_dir}",flush=True)
