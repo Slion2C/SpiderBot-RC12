@@ -102,7 +102,7 @@ class StateEstimator:
         # odometry alone drifts 15~19 mm per metre climbed.
         if ground_hint is not None and self.confident:
             err=ground_hint+self.cfg['stance_height']+self.cfg['foot_radius']-self.position[2]
-            self.position[2]+=max(-.0003,min(.0003,.015*err))
+            self.position[2]+=max(-.00008,min(.00008,.01*err))
         self.feet={leg:to_local(p,self.position,self.rpy) for leg,p in self.body_feet.items()}
         self.com=to_local(mass_center(angles,ankles,rolls,suspensions,self.cfg),self.position,self.rpy)
         for leg in LEGS:

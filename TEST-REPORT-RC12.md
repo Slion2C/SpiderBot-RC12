@@ -39,9 +39,10 @@
 | 负载/摩擦 | `mass_plus20`、`friction_05` | 通过 | 68.1 / 75.6 mm/s |
 | 扭矩 | `torque_060/120/180` | 3/3 通过 | 72.8 / 75.2 / 75.2 mm/s |
 | 姿态保护 | `tilt_guard` | 通过 | 6 s 内受控停止 |
-| 坡面 | `terrain_slope_down_5` | **通过（已修复）** | 13.0 mm/s；漂移 5.5→**3.3 mm**、支撑裕量 58.4 mm；修复前因 `estimate_height_drift_5mm` 失败 |
-| 坡面 | `terrain_slope_down_10` | 失败 | 漂移 19.0 mm、摆腿支撑裕量 3.6 mm |
-| 坡面 | `terrain_slope_up_5` / `up_10` | 失败（降速到 0.05 仍失败） | 漂移 13.9 / 47.4 mm；上坡支撑裕量 2.8 / −23.5 mm，出现穿透 1.4 / 1.8 mm |
+| 坡面 | `terrain_slope_down_5` | **通过** | 13.0 mm/s；漂移 2.9 mm、裕量 12.1 mm（第十一版：后方带外推参考 + 温和修正；修复前漂移 5.5 失败） |
+| 坡面 | `terrain_slope_down_10` | 失败 | 漂移 18.5 mm、裕量 0.4 mm |
+| 坡面 | `terrain_slope_up_5` | 失败 | 漂移 14.2 mm、裕量 −2.2 mm（基线 13.9；仍有 0.5~3 mm 差距） |
+| 坡面 | `terrain_slope_up_10` | 失败 | 漂移 11.5 mm、裕量 −9.7 mm |
 | 长跑 | `endurance`（186 s） | **通过（已修复）** | 75.1 mm/s，无恢复停车、无穿透；修复前为穿透 + 安全停车 |
 | 导航 | `auto_nav`（90 s） | 失败（有改善） | 17.2→**20.3 mm/s**；`swing_support_margin_5mm` 与 `no_recovery_safe_stop` 均已消除；仅剩 `penetration_under_05mm`(1.83 mm) 与 `geometry_penetration_limit` |
 

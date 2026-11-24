@@ -592,23 +592,36 @@ class Locomotion:
         return self.last_good,self.last_ankles
 
     def map_ground_calibrated(self,state):
-        """Map ground under the body, corrected by the map-vs-stance-feet offset.
+        """Ground height at the body, calibrated against the stance feet.
 
-        The elevation map is not co-located with the body (the depth mast sits ahead),
-        so its raw height is offset by a few millimetres on a slope. Comparing the map
-        at each stance foot with that foot's estimated height removes that constant.
+        The depth mast sits ahead of the body, so on an ascent the cells "under" the body
+        are really samples of higher ground ahead. The rear band is already traversed
+        ground, so extrapolating it forward with the measured near/far gradient gives a
+        body height that does not inherit that bias.
         """
         cells=self.grid.cells
         if len(cells)<40:return None
         res=self.grid.resolution
         px,py=self.body.position[0],self.body.position[1]
-        near=[]
+        near=[];nf=[];nr=[];ff=[];fr=[]
         for (kx,ky),cell in cells.items():
             if cell[4] is not None:continue
-            if abs(kx*res-px)>.14 or abs(ky*res-py)>.14:continue
-            near.append(cell[0])
+            x,y=kx*res,ky*res
+            if abs(y-py)>.14:continue
+            dx=x-px
+            if abs(dx)<=.14:near.append(cell[0])
+            elif .12<dx<.34:nf.append(cell[0])
+            elif -.34<dx<-.12:nr.append(cell[0])
+            elif .40<dx<.64:ff.append(cell[0])
+            elif -.64<dx<-.40:fr.append(cell[0])
         if len(near)<12 or max(near)-min(near)>.008:return None
         base=median(near)
+        if min(len(nf),len(nr),len(ff),len(fr))>=6:
+            gn=(median(nf)-median(nr))/.46
+            gf=(median(ff)-median(fr))/.48
+            if gn*gf>0 and .45<=gn/gf<=2.2 and abs(.5*(gn+gf))>=.03:
+                # Rear band centre sits ~0.23 m behind the body.
+                base=median(nr)+.5*(gn+gf)*.23
         deltas=[]
         for leg in LEGS:
             if not state.contacts[leg] or leg in self.swings:continue
