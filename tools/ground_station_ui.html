@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpiderBot 地面站</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #101418; color: #d5dde6; font: 14px/1.4 "Segoe UI", sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; background: #0b0e12; border-bottom: 1px solid #243040; }
+  h1 { font-size: 16px; margin: 0; letter-spacing: .04em; }
+  main { display: grid; grid-template-columns: 1.3fr .9fr .9fr; gap: 12px; padding: 12px; }
+  section { background: #171d24; border: 1px solid #2a3544; border-radius: 8px; padding: 10px; }
+  h2 { margin: 0 0 8px; font-size: 13px; color: #8eb4d4; font-weight: 600; }
+  .fpv { position: relative; background: #000; min-height: 200px; }
+  .fpv img { width: 100%; height: auto; display: block; }
+  .box { position: absolute; border: 2px solid #ff4d4d; pointer-events: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  button { background: #243140; color: #e8eef5; border: 1px solid #3d5168; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #31445a; }
+  button.stop { background: #6d2430; border-color: #a34a56; }
+  .pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 4px; justify-content: start; }
+  .meter { height: 8px; background: #0e1318; border-radius: 4px; overflow: hidden; }
+  .meter span { display: block; height: 100%; background: #3dba8b; }
+  canvas { width: 100%; height: 160px; background: #0e1318; border-radius: 4px; }
+  dl { display: grid; grid-template-columns: 88px 1fr; gap: 2px 8px; margin: 0; }
+  dt { color: #8aa0b5; }
+  dd { margin: 0; }
+  .fault { color: #ffb4b4; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>SpiderBot 嵌入式地面站</h1>
+  <div id="link">等待遥测</div>
+</header>
+<main>
+  <section>
+    <h2>FPV 图传</h2>
+    <div class="fpv">
+      <img id="camera" alt="FPV">
+      <div id="bbox" class="box" hidden></div>
+    </div>
+    <p id="beacon">信标：未锁定</p>
+  </section>
+  <section>
+    <h2>形态与剧本</h2>
+    <div class="row" id="modes"></div>
+    <div class="pad" id="pad"></div>
+    <p id="mode">形态 —</p>
+    <div class="row">
+      <button data-fault="foot_sensor_dropout">注入单足断线</button>
+      <button data-fault="depth_blackout">注入深度失效</button>
+      <button data-fault="low_battery">模拟低电</button>
+      <button data-fault="clear">清除故障</button>
+    </div>
+  </section>
+  <section>
+    <h2>系统健康</h2>
+    <dl id="health"></dl>
+    <h2>高程图</h2>
+    <canvas id="map" width="240" height="160"></canvas>
+  </section>
+  <section>
+    <h2>足端受力</h2>
+    <div id="forces"></div>
+  </section>
+  <section>
+    <h2>关节扭矩</h2>
+    <div id="torques"></div>
+  </section>
+  <section>
+    <h2>轮速</h2>
+    <dl id="wheels"></dl>
+  </section>
+</main>
+<script>
+const MODES = [
+  ["六足", "HEXAPOD_WALK"],
+  ["轮式", "WHEEL_ROVER"],
+  ["低姿钻洞", "STEALTH_CRAWL"],
+  ["哨兵云台", "SENTRY_GIMBAL"],
+  ["招手", "WAVE_GREET"]
+];
+const modes = document.getElementById("modes");
+MODES.forEach(([label, name]) => {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = () => post({morph: name});
+  modes.appendChild(button);
+});
+const mission = document.createElement("button");
+mission.textContent = "自动答辩剧本";
+mission.onclick = () => post({mission: "start"});
+modes.appendChild(mission);
+const stop = document.createElement("button");
+stop.textContent = "急停";
+stop.className = "stop";
+stop.onclick = () => post({stop: true, mission: "estop"});
+modes.appendChild(stop);
+document.querySelectorAll("[data-fault]").forEach(button => {
+  button.onclick = () => post({fault: button.dataset.fault, enable: button.dataset.fault !== "clear"});
+});
+const pad = document.getElementById("pad");
+const keys = {w: 1, s: 1, a: 1, d: 1, q: 1, e: 1};
+let robotMode = "HEXAPOD_WALK";
+function driveLimits() {
+  if (robotMode === "WHEEL_ROVER") return {vx: 0.75, vy: 0.2, wz: 1.5};
+  if (robotMode === "STEALTH_CRAWL") return {vx: 0.10, vy: 0.04, wz: 0.25};
+  return {vx: 0.12, vy: 0.06, wz: 0.45};
+}
+function velVector(name) {
+  const lim = driveLimits();
+  if (name === "w") return [lim.vx, 0, 0];
+  if (name === "s") return [-lim.vx, 0, 0];
+  if (name === "a") return [0, 0, lim.wz];
+  if (name === "d") return [0, 0, -lim.wz];
+  if (name === "q") return [0, lim.vy, 0];
+  if (name === "e") return [0, -lim.vy, 0];
+  return [0, 0, 0];
+}
+[["", "W", ""], ["A", "停", "D"], ["Q", "S", "E"]].forEach(row => {
+  row.forEach(label => {
+    const button = document.createElement("button");
+    button.textContent = label || "·";
+    if (label === "停") button.onclick = () => post({vel: [0, 0, 0]});
+    else if (label) {
+      const name = label.toLowerCase();
+      button.onpointerdown = () => post({vel: velVector(name)});
+      button.onpointerup = () => post({vel: [0, 0, 0]});
+      button.onpointerleave = () => post({vel: [0, 0, 0]});
+    }
+    pad.appendChild(button);
+  });
+});
+const held = new Set();
+function velFromKeys() {
+  const lim = driveLimits();
+  let vx = 0, vy = 0, wz = 0;
+  if (held.has("w")) vx += lim.vx;
+  if (held.has("s")) vx -= lim.vx;
+  if (held.has("q")) vy += lim.vy;
+  if (held.has("e")) vy -= lim.vy;
+  if (held.has("a")) wz += lim.wz;
+  if (held.has("d")) wz -= lim.wz;
+  return [vx, vy, wz];
+}
+window.addEventListener("keydown", event => {
+  const key = event.key.toLowerCase();
+  if (!keys[key] || event.repeat) return;
+  held.add(key);
+  post({vel: velFromKeys()});
+});
+window.addEventListener("keyup", event => {
+  const key = event.key.toLowerCase();
+  if (!keys[key]) return;
+  held.delete(key);
+  post({vel: velFromKeys()});
+});
+function post(body) {
+  fetch("/api/command", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+}
+function bar(value, limit) {
+  const width = Math.max(0, Math.min(100, Math.abs(value) / limit * 100));
+  return `<div class="meter"><span style="width:${width}%"></span></div>`;
+}
+async function tick() {
+  const response = await fetch("/api/state");
+  const state = await response.json();
+  if (state.mode) robotMode = state.mode;
+  document.getElementById("link").textContent = state.t == null ? "等待遥测" : `t=${state.t}s  ${state.mode || ""}`;
+  document.getElementById("mode").textContent = `形态 ${state.mode || "—"} / ${state.phase || "—"}  剧本 ${state.mission || "—"}`;
+  const beacon = state.beacon || {};
+  document.getElementById("beacon").textContent = beacon.detected
+    ? `信标 ${beacon.color}  置信度 ${Number(beacon.confidence || 0).toFixed(2)}`
+    : "信标：未锁定";
+  const box = document.getElementById("bbox");
+  const image = document.getElementById("camera");
+  if (beacon.detected && beacon.bbox && image.clientWidth) {
+    const [x, y, w, h] = beacon.bbox;
+    const sx = image.clientWidth / 320;
+    const sy = image.clientHeight / 200;
+    box.hidden = false;
+    box.style.left = `${x * sx}px`;
+    box.style.top = `${y * sy}px`;
+    box.style.width = `${w * sx}px`;
+    box.style.height = `${h * sy}px`;
+  } else box.hidden = true;
+  const embedded = state.embedded || {};
+  const timing = embedded.timing || {};
+  const health = [
+    ["SOC", embedded.soc == null ? "—" : `${(embedded.soc * 100).toFixed(1)}%`],
+    ["电压", embedded.voltage == null ? "—" : `${Number(embedded.voltage).toFixed(2)} V`],
+    ["功率", embedded.power_w == null ? "—" : `${Number(embedded.power_w).toFixed(2)} W`],
+    ["温度", embedded.temp_c == null ? "—" : `${Number(embedded.temp_c).toFixed(1)} °C`],
+    ["周期", timing.avg_ms == null ? "—" : `${Number(timing.avg_ms).toFixed(2)} ms`],
+    ["抖动", timing.jitter_ms == null ? "—" : `${Number(timing.jitter_ms).toFixed(2)} ms`],
+    ["CRC", String(state.link_crc_failures ?? state.crc_failures ?? 0)],
+    ["丢包", String(state.link_dropped ?? state.dropped ?? 0)],
+    ["故障", (embedded.faults || []).join(", ") || "无"]
+  ];
+  document.getElementById("health").innerHTML = health.map(([k, v]) => `<dt>${k}</dt><dd class="${k === "故障" && v !== "无" ? "fault" : ""}">${v}</dd>`).join("");
+  const forces = state.forces || {};
+  document.getElementById("forces").innerHTML = Object.keys(forces).map(name => {
+    const value = Math.hypot(...forces[name]);
+    return `<div>${name} ${value.toFixed(2)} N ${bar(value, 8)}</div>`;
+  }).join("") || "—";
+  const torques = state.torques || {};
+  document.getElementById("torques").innerHTML = Object.keys(torques).slice(0, 24).map(name =>
+    `<div>${name} ${Number(torques[name]).toFixed(2)} ${bar(torques[name], 1.5)}</div>`).join("") || "—";
+  const wheels = state.wheels || {};
+  document.getElementById("wheels").innerHTML = Object.keys(wheels).map(name =>
+    `<dt>${name}</dt><dd>${Number(wheels[name]).toFixed(2)} rad/s</dd>`).join("") || "<dt>—</dt><dd></dd>";
+  const canvas = document.getElementById("map");
+  const ctx = canvas.getContext("2d");
+  const grid = state.elevation;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (grid && grid.length) {
+    const rows = grid.length, cols = grid[0].length;
+    const cw = canvas.width / cols, ch = canvas.height / rows;
+    grid.forEach((row, iy) => row.forEach((value, ix) => {
+      const shade = value == null ? 18 : Math.max(0, Math.min(255, 80 + value * 900));
+      ctx.fillStyle = `rgb(${shade}, ${shade + 20}, ${shade + 40})`;
+      ctx.fillRect(ix * cw, iy * ch, cw + 1, ch + 1);
+    }));
+  }
+}
+setInterval(() => tick().catch(() => {}), 200);
+setInterval(() => { document.getElementById("camera").src = "/api/camera.png?t=" + Date.now(); }, 200);
+tick();
+</script>
+</body>
+</html>

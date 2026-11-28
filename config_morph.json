@@ -1,0 +1,120 @@
+{
+  "wheel_radius": 0.02,
+  "wheel_track": 0.1,
+  "wheel_width": 0.014,
+  "wheel_axis": [
+    [0.062, 0.05, -0.036],
+    [0.062, -0.05, -0.036],
+    [-0.062, 0.05, -0.036],
+    [-0.062, -0.05, -0.036]
+  ],
+  "wheel_names": ["FL", "FR", "RL", "RR"],
+  "wheel_max_speed": 50.0,
+  "wheel_max_torque": 0.9,
+  "wheel_accel": 22.0,
+  "wheel_cruise": 0.75,
+  "wheel_yaw_rate": 1.6,
+  "crawl_stance_height": 0.072,
+  "wheel_body_z": 0.056,
+  "hexapod_body_z": 0.117,
+  "mast_fold_rad": -1.4,
+  "mast_up_rad": 0.0,
+  "mast_limits": [-1.45, 0.05],
+  "mast_anchor": [-0.03, 0.0, 0.055],
+  "fold_joints": {
+    "hip_pitch": -1.25,
+    "knee_pitch": 1.95,
+    "hip_yaw_sweep": 0.25
+  },
+  "sentry": {
+    "pitch_amp": 0.22,
+    "roll_amp": 0.16,
+    "yaw_amp": 0.25,
+    "period_s": 6.0
+  },
+  "wave": {
+    "com_shift": [-0.01, 0.025],
+    "margin_m": 0.015,
+    "lift_pitch": -0.85,
+    "lift_knee": 1.2,
+    "swing_yaw": 0.4
+  },
+  "battery": {
+    "capacity_mah": 2200,
+    "v_full": 12.6,
+    "v_empty": 9.9
+  },
+  "mcu_base_power_w": 2.5,
+  "motor_efficiency": 0.72,
+  "thermal": {
+    "alpha": 0.35,
+    "beta": 0.04,
+    "ambient_c": 25.0,
+    "warn_c": 70.0,
+    "limit_c": 85.0
+  },
+  "udp": {
+    "host": "127.0.0.1",
+    "robot_port": 47801,
+    "gcs_port": 47800
+  },
+  "http_port": 8765,
+  "watchdog_timeout_s": 0.5,
+  "telemetry_period_s": 0.08,
+  "camera_period_s": 0.2,
+  "nominal_period_s": 0.008,
+  "transition": {
+    "lowering_s": 0.60,
+    "folding_s": 0.50,
+    "unfolding_s": 0.50,
+    "jacking_s": 0.70,
+    "settling_s": 0.25,
+    "crawl_s": 0.50,
+    "sentry_s": 0.35,
+    "wave_shift_s": 0.35,
+    "wave_lift_s": 0.25,
+    "wave_swing_s": 0.75,
+    "wave_plant_s": 0.35
+  },
+  "gate": {
+    "min_feet": 4,
+    "max_tilt_deg": 6.0,
+    "max_speed": 0.02,
+    "max_wheel_speed": 0.15
+  },
+  "crawl_gait": "tripod",
+  "crawl_speed_cap": 0.11,
+  "gait_overrides": {
+    "max_velocity": 8.0,
+    "motor_acceleration": 65,
+    "motor_pid": [28.0, 0.0, 0.15],
+    "cruise_speed": 0.12,
+    "lateral_speed": 0.06,
+    "motion_acceleration": 0.25,
+    "flat_turn_rate": 0.45,
+    "flat_stride_cap": 0.072,
+    "terrain_stride_cap": 0.072,
+    "flat_settling_seconds": 0.065,
+    "flat_early_settle_seconds": 0.016,
+    "ripple_speed": 0.058,
+    "wave_speed": 0.050,
+    "gait_periods": {
+      "tripod": 0.72,
+      "ripple": 1.4,
+      "wave": 2.4
+    },
+    "terrain_handover_seconds": 0.03
+  },
+  "walk_motor": {
+    "acceleration": 120,
+    "pid": [52.0, 0.0, 0.15]
+  },
+  "body_collision": {
+    "size": [0.22, 0.14, 0.036],
+    "center": [0.0, 0.0, 0.0045]
+  },
+  "axle_bracket": {
+    "size": [0.14, 0.068, 0.016],
+    "center": [0.0, 0.0, -0.024]
+  }
+}

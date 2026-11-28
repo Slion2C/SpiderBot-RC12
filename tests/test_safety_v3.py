@@ -161,6 +161,29 @@ class SafetyTests(unittest.TestCase):
         self.assertIsNone(grid.patch(0,0,.1,math.pi/4))
         self.assertIsNotNone(grid.patch(.07,0,.1,math.pi/4))
 
+    def test_wheel_handoff_refreshes_stance_before_contact_returns(self):
+        feet={k:[*neutral(k,self.cfg)[:2],0.] for k in LEGS}
+        state=SimpleNamespace(velocity=[0.,0.,0.],feet={k:p[:] for k,p in feet.items()},
+            contacts={k:True for k in LEGS},confident=True,position=[0,0,.117],com=[0,0,.117],rpy=[0,0,0])
+        loco=Locomotion(self.cfg)
+        zero={k:0. for k in LEGS}
+        loco.update(2,.008,[0,0,0],state,zero)
+        raised={k:[*neutral(k,self.cfg)[:2],.012] for k in LEGS}
+        loco.feet={k:p[:] for k,p in raised.items()}
+        state.feet={k:p[:] for k,p in raised.items()}
+        state.contacts['FR']=False
+        loco.update(2.008,.008,[0,0,0],state,zero)
+        state.contacts['FR']=True
+        loco.update(2.016,.008,[0,0,0],state,zero)
+        self.assertAlmostEqual(loco.feet['FR'][2],-.0015,places=4)
+        loco.adopt_measured_feet(raised)
+        state.contacts['FR']=False
+        loco.update(2.024,.008,[0,0,0],state,zero)
+        state.contacts['FR']=True
+        loco.update(2.032,.008,[0,0,0],state,zero)
+        self.assertAlmostEqual(loco.feet['FR'][2],.0105,places=4)
+        self.assertEqual(loco.feet['FR'][:2],raised['FR'][:2])
+
     def test_contact_chatter_never_reanchors_stance_xy(self):
         feet={k:[*neutral(k,self.cfg)[:2],0.] for k in LEGS}
         state=SimpleNamespace(velocity=[0.,0.,0.],feet=feet,contacts={k:True for k in LEGS},confident=True,

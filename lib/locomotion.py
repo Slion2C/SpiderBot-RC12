@@ -116,6 +116,23 @@ class Locomotion:
         self.manual_gait=True
         self.scheduler.request(mode)
 
+    def adopt_measured_feet(self,feet):
+        """Plant the foot plan on measured soles after a wheel-to-leg handoff.
+
+        A contact re-acquire presses back to the stored stance height. The
+        pre-wheel book is z=0. Wheel odometry leaves the estimator soles about
+        12 mm higher, and pressing toward the old book drives that foot through
+        the floor.
+        """
+        self.feet={leg:feet[leg][:] for leg in LEGS}
+        self.ground_heights={leg:self.feet[leg][2] for leg in LEGS}
+        self.stance_heights=dict(self.ground_heights)
+        self.previous_contacts={leg:True for leg in LEGS}
+        self.swings.clear()
+        self.settling.clear()
+        self.ready=True
+        for leg in LEGS:self.loss_times[leg]=0.
+
     def update(self,now,dt,command,state,suspensions,walls=None,loads=None):
         self.measured_state=state
         self.physical_command=command if isinstance(command,MotionCommand) else None
@@ -126,7 +143,7 @@ class Locomotion:
                 self.body.height_override=max(.08,min(.14,mc.target_height))
             base_speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.mode]
             speed=max(base_speed,abs(mc.vx)) if not self.terrain else base_speed
-            turn_max=.12 if self.terrain else max(.25,abs(mc.wz))
+            turn_max=.12 if self.terrain else max(self.cfg.get('flat_turn_rate',.25),abs(mc.wz))
             lat_max=min(speed,max(self.cfg.get('lateral_speed',.035),abs(mc.vy)))
             command=[max(-1.,min(1.,mc.vx/speed)) if speed>1e-6 else 0.,
                      max(-1.,min(1.,mc.wz/turn_max)) if turn_max>1e-6 else 0.,
@@ -153,7 +170,7 @@ class Locomotion:
         for leg,(start,anchor,elapsed,duration) in list(self.settling.items()):
             # Flat ground: release as soon as the landed foot is debounced and
             # actually carrying load, so the 80 ms window never eats the half cycle.
-            early_settled=(not self.terrain and elapsed+dt>=.024 and state.contacts.get(leg,False)
+            early_settled=(not self.terrain and elapsed+dt>=self.cfg.get('flat_early_settle_seconds',.024) and state.contacts.get(leg,False)
                            and (not loads or loads.get(leg,0.)>=.4))
             if elapsed+dt>=duration or early_settled:del self.settling[leg]
             else:self.settling[leg]=(start,anchor,elapsed+dt,duration)
@@ -173,7 +190,7 @@ class Locomotion:
                 self.feet[leg]=state.feet[leg][:]
                 self.stance_heights[leg]=self.feet[leg][2]
                 self.feet[leg][2]-=.0015
-                if not self.terrain:self.settling[leg]=(prior,state.feet[leg][:],0.,.08)
+                if not self.terrain:self.settling[leg]=(prior,state.feet[leg][:],0.,self.cfg.get('flat_settling_seconds',.08))
             if loads and leg not in self.swings and now>1:
                 load=loads[leg]
                 minimum=1.0 if self.terrain else .6
@@ -256,7 +273,7 @@ class Locomotion:
                 # Flat ground needs the measured 80 ms load-transfer window: 30 ms
                 # closes the three-support gate before the landed foot carries
                 # load and stalls the gait. Terrain keeps the short handover.
-                else:self.settling[leg]=(prior,swing.target[:],0.,.03 if self.terrain else .08)
+                else:self.settling[leg]=(prior,swing.target[:],0.,.03 if self.terrain else self.cfg.get('flat_settling_seconds',.08))
                 self.feet[leg]=support_anchor[:] if self.terrain else swing.target[:]
                 self.stance_heights[leg]=self.feet[leg][2]
                 self.feet[leg][2]-=.0015
@@ -364,7 +381,7 @@ class Locomotion:
         if not (self.physical_command and not self.terrain):
             speed=min(speed,requested_speed)
         base_period=self.scheduler.periods.get(self.scheduler.mode,1.6)
-        max_period_for_stride=(.064 if self.terrain else .048)/max(1e-4,speed*self.scheduler.beta)
+        max_period_for_stride=(self.cfg.get('terrain_stride_cap',.064) if self.terrain else self.cfg.get('flat_stride_cap',.048))/max(1e-4,speed*self.scheduler.beta)
         stride_period_scale=min(1.,max_period_for_stride/base_period)
         if not self.terrain:
             # A swing plus the handover must fit inside half a cycle, otherwise every
@@ -372,7 +389,7 @@ class Locomotion:
             # below the cadence that the measured swing duration actually allows.
             swing_ref=max((s.duration for s in self.swings.values()),
                           default=base_period*(1-self.scheduler.beta))
-            cadence_floor=min(1.,max(.4,2*(swing_ref+.08)/base_period))
+            cadence_floor=min(1.,max(.4,2*(swing_ref+self.cfg.get('flat_settling_seconds',.08))/base_period))
             stride_period_scale=max(cadence_floor,stride_period_scale)
         self.stride_period_scale=stride_period_scale
         self.scheduler.scale_period(min(self.speed_manager.stride_scale,stride_period_scale))
@@ -386,7 +403,8 @@ class Locomotion:
         # Joint phase lag under the position controller costs ~4.5% of the true
         # body speed; command it back on flat ground only, still preview-gated.
         drive_speed=speed if self.terrain else speed*1.045
-        turn_rate=.12 if self.terrain else (max(.25,abs(self.physical_command.wz)) if self.physical_command else .25)
+        flat_turn=self.cfg.get('flat_turn_rate',.25)
+        turn_rate=.12 if self.terrain else (max(flat_turn,abs(self.physical_command.wz)) if self.physical_command else flat_turn)
         lat_rate=min(drive_speed,max(self.cfg.get('lateral_speed',.035),abs(self.physical_command.vy) if self.physical_command else 0.))
         physical=MotionCommand.from_legacy(command,drive_speed,lat_rate,turn_rate)
         collision=any((walls or {}).values())
@@ -423,8 +441,10 @@ class Locomotion:
         if any(s.reflex=='elevator' for s in self.swings.values()):enabled=False
         normal=self.support_normal(supports) if self.terrain else None
         previous_pose=(self.body.position[:],self.body.rpy[:])
+        vertical_rate=self.body.vertical_rate if self.body.vertical_rate is not None else (self.action.vertical_rate if self.action.active else None)
         self.body.update(dt,velocity,state,current_ground,enabled,normal,self.action_offset,
-                         self.action.vertical_rate if self.action.active else None)
+                         vertical_rate,
+                         self.body.rpy_offset,self.body.xy_offset)
         if self.recovery.state=='PROBE' and len(supports)>=3:
             # Slower descent: pressing fast turns the recovery itself into a
             # penetration source (measured 0.50 mm in fault_foot at 3 mm/s).

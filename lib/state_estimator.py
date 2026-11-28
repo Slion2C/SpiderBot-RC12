@@ -111,6 +111,36 @@ class StateEstimator:
         self.history.append((now,self.position[:],self.rpy[:]))
         return self
 
+    def apply_wheel_odometry(self,now,dt,rpy,vx_body,wheel_z):
+        """Planar dead reckoning from wheel speed and IMU yaw. Z is the wheel stance."""
+        self.rpy=list(rpy)
+        old=self.position[:]
+        yaw=rpy[2]
+        self.position[0]+=math.cos(yaw)*vx_body*dt
+        self.position[1]+=math.sin(yaw)*vx_body*dt
+        self.position[2]=wheel_z
+        if dt>0:
+            self.velocity=[.85*self.velocity[i]+.15*(self.position[i]-old[i])/dt for i in range(3)]
+        self.confident=True
+        self.history.append((now,self.position[:],self.rpy[:]))
+        return self
+
+    def reanchor_from_feet(self,rpy,q,qa,qr,suspension):
+        """Rebuild contact anchors after the wheels hand the body back to the feet."""
+        self.rpy=list(rpy)
+        self.body_feet={leg:foot_body(leg,q[leg],qa[leg],qr[leg],suspension[leg],self.cfg) for leg in LEGS}
+        self.feet={leg:to_local(p,self.position,self.rpy) for leg,p in self.body_feet.items()}
+        for leg in LEGS:
+            self.anchors[leg]=self.feet[leg][:]
+            self.contacts[leg]=True
+            self.contact_times[leg]=self.cfg['contact_debounce']
+            self.residuals[leg]=0.
+            self.slip_times[leg]=0.
+        self.confident=True
+        stamp=self.history[-1][0] if self.history else 0.
+        self.history.append((stamp,self.position[:],self.rpy[:]))
+        return self
+
     def pose_at(self,timestamp):
         if not self.history:return self.position,self.rpy
         _,pos,rpy=min(self.history,key=lambda p:abs(p[0]-timestamp))

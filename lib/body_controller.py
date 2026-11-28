@@ -14,8 +14,17 @@ class BodyController:
         self.limited=''
         self.initialized=False
         self.height_override=None
+        # Morph sets this while the chassis is changing stance. None keeps the
+        # 12 mm/s body rate used by every existing caller.
+        self.vertical_rate=None
+        # Zero bias keeps every existing caller identical. Morph writes these
+        # before Locomotion.update, which passes them back in.
+        self.rpy_offset=(0.0,0.0,0.0)
+        self.xy_offset=(0.0,0.0)
 
-    def update(self,dt,command,state,ground,enabled=True,normal=None,vertical_offset=0.,vertical_rate=None):
+    def update(self,dt,command,state,ground,enabled=True,normal=None,vertical_offset=0.,vertical_rate=None,rpy_offset=(0.0,0.0,0.0),xy_offset=(0.0,0.0)):
+        self.rpy_offset=(float(rpy_offset[0]),float(rpy_offset[1]),float(rpy_offset[2]))
+        self.xy_offset=(float(xy_offset[0]),float(xy_offset[1]))
         if not self.initialized:
             self.position=state.position[:]
             self.rpy=[0.,0.,state.rpy[2]]
@@ -54,8 +63,11 @@ class BodyController:
         effective=dict(self.cfg)
         lengths=list(self.cfg['lengths'])
         effective['lengths']=lengths
+        ox,oy=rotate(self.xy_offset[0],self.xy_offset[1],self.rpy[2])
+        biased=([self.position[0]+ox,self.position[1]+oy,self.position[2]],
+                [self.rpy[0]+self.rpy_offset[0],self.rpy[1]+self.rpy_offset[1],self.rpy[2]+self.rpy_offset[2]])
         for leg,p in feet.items():
-            position,attitude=(measured_pose if measured_pose is not None and leg in swing else (self.position,self.rpy))
+            position,attitude=(measured_pose if measured_pose is not None and leg in swing else biased)
             normal=normals.get(leg,[0,0,1])
             ankle=[p[i]+self.cfg['foot_pad_size'][2]*normal[i] for i in range(3)]
             b=to_body(ankle,position,attitude)

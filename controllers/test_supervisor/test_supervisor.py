@@ -123,6 +123,7 @@ events=[]
 last_event_state=None
 safe_stop_since=None
 navigation_blocked_since=None
+mission_done_since=None
 route_done=None
 depth_errors=[]
 terrain_boxes=[]
@@ -336,6 +337,27 @@ while robot.step(step) != -1:
     navigation_stalled=navigation_blocked_since is not None and now-navigation_blocked_since>30
     early_abort=early_abort or navigation_stalled
     route_finished=route_done is not None and now-route_done>4
+    if packet.get('mission_phase')=='DONE':
+        if mission_done_since is None:mission_done_since=now
+    else:mission_done_since=None
+    mission_settled=mission_done_since is not None and now-mission_done_since>=2.
+    if scenario.startswith("morph_") and duration and (now >= duration or mission_settled):
+        handle.flush()
+        measured=[r for r in rows if r["time"]>=1.0] or rows
+        tilt=max((max(abs(r["roll_deg"]),abs(r["pitch_deg"])) for r in measured),default=0.)
+        speed=max((math.hypot(r.get("truth_vx",0.),r.get("truth_vy",0.)) for r in measured),default=0.)
+        result={"scenario":scenario,"morph_verify":True,
+                "max_tilt_deg":tilt,"max_speed_m_s":speed,
+                "self_collision":any(r["self_collision"] for r in measured),
+                "end_x_m":measured[-1]["x"] if measured else 0.,
+                "end_y_m":measured[-1]["y"] if measured else 0.,
+                "min_z_m":min((r["z"] for r in measured),default=0.),
+                "faults":sorted({r["fault"] for r in measured if r["fault"]}),
+                "samples":len(measured)}
+        (result_dir/f"{scenario}.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
+        print("SPIDER_RESULT "+json.dumps(result),flush=True)
+        robot.simulationQuit(0)
+        break
     if scenario != "interactive" and (now >= duration or early_abort or route_finished):
         handle.close()
         measured = [r for r in rows if r["time"] >= 2]

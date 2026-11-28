@@ -18,6 +18,74 @@ from speed_manager import MotionCommand
 from motion_types import RobotState,ControlStatus
 from frames import margin
 from navigation import Navigator,SENSORS
+from morph_controller import MorphController
+from embedded_protocol import (FrameDecoder,pack_frame,camera_chunks,decode_velocity,decode_morph,
+    decode_fault,decode_mission,MSG_TELEMETRY_SUMMARY,MSG_CAMERA_CHUNK,MSG_COMMAND_VEL,MSG_MORPH_REQ,
+    MSG_FAULT_INJECT,MSG_MISSION_CTRL,MSG_HEARTBEAT)
+from embedded_runtime import EmbeddedRuntime
+from vision_beacon import detect_beacon,encode_png
+from capstone_mission import CapstoneMission
+import socket
+
+def _angle_delta(a,b):
+    d=a-b
+    while d>math.pi:d-=2*math.pi
+    while d<-math.pi:d+=2*math.pi
+    return d
+
+def _apply_leg_motors(mode,morph_cfg,cfg,motors):
+    """Wheel sprint keeps the soft leg servo. Hex walking needs the faster one.
+
+    The planner reads cfg['motor_acceleration']. The proto value stays the
+    wheel value so a folded leg does not stiffen the chassis.
+    """
+    if mode=='WHEEL_ROVER':
+        spec=morph_cfg.get('gait_overrides') or {}
+        accel=float(spec.get('motor_acceleration',65))
+        pid=[float(v) for v in spec.get('motor_pid',[28.,0.,.15])]
+    else:
+        spec=morph_cfg.get('walk_motor') or {}
+        accel=float(spec.get('acceleration',120))
+        pid=[float(v) for v in spec.get('pid',[52.,0.,.15])]
+    cfg['motor_acceleration']=accel
+    cfg['motor_pid']=pid
+    for motor in motors.values():
+        motor.setAcceleration(accel)
+        motor.setControlPID(pid[0],pid[1],pid[2])
+
+
+def _bound_drive(drive,cap,scale,cruise):
+    """Copy a drive command. A list is normalized; MotionCommand is metres per second."""
+    scale=float(scale)
+    if isinstance(drive,MotionCommand):
+        vx,vy,wz=drive.vx,drive.vy,drive.wz
+        if cap is not None:
+            vx=max(-cap,min(cap,vx))
+            vy=max(-cap,min(cap,vy))
+        vx*=scale;vy*=scale;wz*=scale
+        return MotionCommand(vx,vy,wz,drive.target_height,drive.gait_hint,drive.stop_requested)
+    values=[float(v) for v in (list(drive)+[0.,0.,0.])[:3]]
+    if cap is not None and cruise>1e-6:
+        limit=cap/cruise
+        values[0]=max(-limit,min(limit,values[0]))
+        values[2]=max(-limit,min(limit,values[2]))
+    if scale<0.999:values=[v*scale for v in values]
+    return values
+
+def _elevation_preview(grid,position,yaw,now,n=12,span=0.9):
+    rows=[]
+    half=span/2.
+    for iy in range(n):
+        ly=half-span*(iy+.5)/n
+        row=[]
+        for ix in range(n):
+            lx=-half+span*(ix+.5)/n
+            wx=position[0]+math.cos(yaw)*lx-math.sin(yaw)*ly
+            wy=position[1]+math.sin(yaw)*lx+math.cos(yaw)*ly
+            sample=grid.sample(wx,wy,now)
+            row.append(None if not sample else round(float(sample[0]),3))
+        rows.append(row)
+    return rows
 
 robot=Robot()
 cfg=json.loads((ROOT/'config.json').read_text(encoding='utf-8'))
@@ -30,7 +98,9 @@ step=int(robot.getBasicTimeStep())
 dt=step/1000
 terrain=bool(run.get('terrain')) or str(run.get('scenario','')).startswith('terrain_')
 loco=Locomotion(cfg,terrain)
-estimator=StateEstimator(cfg,known_flat=not terrain)
+# `uneven` keeps the contact estimator on stepped ground without forcing the
+# terrain gait during the wheel sprint and the crawl.
+estimator=StateEstimator(cfg,known_flat=not terrain and not run.get('uneven'))
 motors={}
 joint_sensors={}
 ankles={}
@@ -77,6 +147,71 @@ receiver.enable(step)
 emitter=robot.getDevice('telemetry_emitter')
 keyboard=robot.getKeyboard()
 keyboard.enable(step)
+morph_active=False
+morph=runtime=mission=link=decoder=gcs_addr=None
+wheel_motors={}
+wheel_sensors={}
+mast_motor=mast_sensor=None
+link_si=None
+script_sent=None
+script_vx=0.
+script_wz=0.
+beacon=None
+prev_wheel=None
+loco_held=False
+leg_motor_profile=None
+modes_seen=set()
+manual_takeover=False
+rx_count=0
+tx_seq=1
+cam_id=1
+next_telem=0.
+next_cam=.2
+next_dump=.5
+base_swing=cfg.get('flat_swing_height',.006)
+last_gate={'tilt':0.,'contacts':6,'swinging':False,'speed':0.,'wheel_speed':0.,'feet':None,'com':None,'q':None,'beacon':None}
+morph_names={}
+try:
+    for index in range(robot.getNumberOfDevices()):
+        device=robot.getDeviceByIndex(index)
+        if device is not None:morph_names[device.getName()]=device
+except Exception:
+    morph_names={}
+_wheel_legs=('FL','FR','RL','RR')
+if all(f'wheel_{n}' in morph_names and f'wheel_{n}_sensor' in morph_names for n in _wheel_legs) and 'mast_pitch' in morph_names and 'mast_pitch_sensor' in morph_names:
+    morph_cfg=json.loads((ROOT/'config_morph.json').read_text(encoding='utf-8'))
+    overrides=morph_cfg.get('gait_overrides') or {}
+    if overrides:
+        cfg.update(overrides)
+        for motor in motors.values():motor.setVelocity(cfg['max_velocity'])
+        periods=overrides.get('gait_periods')
+        if isinstance(periods,dict):loco.scheduler.periods.update(periods)
+        if 'terrain_handover_seconds' in overrides:loco.handover=float(overrides['terrain_handover_seconds'])
+    morph=MorphController(cfg,morph_cfg)
+    runtime=EmbeddedRuntime(morph_cfg)
+    mission=CapstoneMission()
+    for name in _wheel_legs:
+        wheel_motors[name]=morph_names[f'wheel_{name}']
+        wheel_motors[name].setPosition(float('inf'))
+        wheel_motors[name].setVelocity(0.)
+        wheel_motors[name].enableTorqueFeedback(step)
+        wheel_sensors[name]=morph_names[f'wheel_{name}_sensor']
+        wheel_sensors[name].enable(step)
+    mast_motor=morph_names['mast_pitch']
+    mast_sensor=morph_names['mast_pitch_sensor']
+    mast_sensor.enable(step)
+    try:
+        host=morph_cfg['udp']['host']
+        link=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+        link.bind((host,int(morph_cfg['udp']['robot_port'])))
+        link.setblocking(False)
+        gcs_addr=(host,int(morph_cfg['udp']['gcs_port']))
+        decoder=FrameDecoder()
+    except OSError as exc:
+        link=None
+        print('Morph UDP disabled: %s'%exc,flush=True)
+    morph_active=True
+    print('Morph hardware online. V wheel, H hex, X crawl, G sentry, B wave, K mission.',flush=True)
 auto=bool(run.get('auto')) or run.get('scenario')=='auto_nav'
 demo=bool(run.get('demo_walk'))
 action_started=False
@@ -106,6 +241,7 @@ print('HEX-24 v3 ready: W/S A/D Q/E; 1 tripod, 2 ripple, 3 wave, 0 adaptive; M a
 while robot.step(step)!=-1:
     now=robot.getTime()
     tick_start=time.perf_counter()
+    manual_takeover=False
     if run.get('scenario','interactive')=='interactive':
         keys=set()
         key=keyboard.getKey()
@@ -135,6 +271,17 @@ while robot.step(step)!=-1:
         if ord('T') in pressed:pending_action='stand'
         if ord('U') in pressed:pending_action='step_up'
         if ord('O') in pressed:pending_action='step_down'
+        if morph_active:
+            for key,mode_name in ((ord('V'),'WHEEL_ROVER'),(ord('H'),'HEXAPOD_WALK'),(ord('X'),'STEALTH_CRAWL'),
+                                  (ord('G'),'SENTRY_GIMBAL'),(ord('B'),'WAVE_GREET')):
+                if key in pressed:
+                    manual_takeover=True
+                    morph.request(mode_name,last_gate)
+            if any(command) or ord(' ') in keys:manual_takeover=True
+            if ord('K') in pressed:
+                if mission.active:mission.abort()
+                else:mission.start()
+            elif manual_takeover and mission.active:mission.abort()
         if demo:command=[1. if 2<now<498 else 0.,0.,0.]
         previous=keys
     while receiver.getQueueLength():
@@ -155,6 +302,29 @@ while robot.step(step)!=-1:
             last_command=now
         except (ValueError,TypeError,KeyError,OverflowError):command=[0.,0.,0.];command_si=None;pending_action=None
         receiver.nextPacket()
+    if morph_active and link is not None:
+        while True:
+            try:packet_udp, _addr=link.recvfrom(16384)
+            except BlockingIOError:break
+            except OSError:break
+            for msg_id, _seq, payload in decoder.feed(packet_udp):
+                rx_count+=1
+                runtime.feed(now)
+                if msg_id==MSG_COMMAND_VEL and len(payload)>=12:link_si=decode_velocity(payload)
+                elif msg_id==MSG_MORPH_REQ:
+                    mode_name=decode_morph(payload)
+                    if mode_name:morph.request(mode_name,last_gate)
+                elif msg_id==MSG_FAULT_INJECT and len(payload)>=2:
+                    fault_name,enable=decode_fault(payload)
+                    if fault_name:runtime.inject(fault_name,enable)
+                elif msg_id==MSG_MISSION_CTRL:
+                    action=decode_mission(payload)
+                    if action=='start':mission.start()
+                    elif action in ('stop','estop'):
+                        mission.abort()
+                        if action=='estop':link_si=(0.,0.,0.);command=[0.,0.,0.]
+                elif msg_id==MSG_HEARTBEAT:pass
+        if link_si is not None and runtime.watchdog_expired(now):link_si=None
     if run.get('scenario','interactive')!='interactive' and now-last_command>.3:command=[0.,0.,0.];command_si=None
     range_values={k:s.getValue() for k,s in ranges.items()}
     if auto and now>1:command=navigator.update(dt,range_values,estimator,loco)
@@ -173,12 +343,22 @@ while robot.step(step)!=-1:
     raw={k:loads[k]>.08 and loads[k]>.3*lateral[k] for k in LEGS}
     dropout=run.get('contact_dropout')
     if dropout and dropout['start']<=now<=dropout['end']:raw[dropout['leg']]=False
+    if morph_active and runtime.active('foot_sensor_dropout'):raw['FR']=False
     wall_contact={k:bool(walls[k].getValue()) or lateral[k]>max(.8,2*loads[k]) for k in LEGS}
     rpy=imu.getRollPitchYaw()
     state=estimator.update(now,dt,rpy,q,qa,qr,suspension,raw,loco.swing_legs,loco.ground_hint)
+    if morph_active:
+        wheel_now={name:sensor.getValue() for name,sensor in wheel_sensors.items()}
+        if morph.mode=='WHEEL_ROVER' and morph.phase=='IDLE' and prev_wheel is not None:
+            left=.5*(_angle_delta(wheel_now['FL'],prev_wheel['FL'])+_angle_delta(wheel_now['RL'],prev_wheel['RL']))/dt
+            right=.5*(_angle_delta(wheel_now['FR'],prev_wheel['FR'])+_angle_delta(wheel_now['RR'],prev_wheel['RR']))/dt
+            estimator.apply_wheel_odometry(now,dt,rpy,.5*(left+right)*morph.morph['wheel_radius'],morph.morph['wheel_body_z'])
+        prev_wheel=wheel_now
+    skip_depth=depth_disabled
+    if morph_active and (abs(mast_sensor.getValue())>.05 or runtime.active('depth_blackout')):skip_depth=True
     if now+1e-8>=next_depth:
         pose,orientation=state.pose_at(next_depth)
-        if state.confident and not depth_disabled:
+        if state.confident and not skip_depth:
             timestamp=next_depth
             if run.get('stale_depth') and run['stale_depth'][0]<=now<=run['stale_depth'][1]:timestamp-=1.
             loco.grid.ingest(depth.getRangeImage(),pose,orientation,now,body_boxes(q,qa,qr,suspension,cfg),timestamp)
@@ -202,7 +382,7 @@ while robot.step(step)!=-1:
             pose,orientation=state.pose_at(next_aux)
             timestamp=next_aux
             if run.get('stale_depth') and run['stale_depth'][0]<=now<=run['stale_depth'][1]:timestamp-=1.
-            if state.confident and not depth_disabled:
+            if state.confident and not skip_depth:
                 boxes=body_boxes(q,qa,qr,suspension,cfg)
                 for label,sign in (('front',1),('rear',-1)):
                     loco.grid.ingest(aux_depth[label].getRangeImage(),pose,orientation,now,boxes,timestamp,
@@ -213,13 +393,135 @@ while robot.step(step)!=-1:
     if fault:command=[0.,0.,0.]
     if pending_action:command=[0.,0.,0.];command_si=None
     if run.get('action') in loco.action.MISSIONS and (loco.action.completed or loco.action.failure):command=[0.,0.,0.];command_si=None
+    drive_command=command_si or command
+    if morph_active:
+        last_gate={'tilt':max(abs(rpy[0]),abs(rpy[1])),
+                   'contacts':sum(1 for value in state.contacts.values() if value),
+                   'swinging':bool(loco.swings),
+                   'speed':math.hypot(state.velocity[0],state.velocity[1]),
+                   'wheel_speed':max((abs(value) for value in morph.wheel_omega.values()),default=0.),
+                   'feet':{leg:state.feet[leg][:] for leg in LEGS},
+                   'com':state.com[:],'q':{leg:q[leg][:] for leg in LEGS},'beacon':beacon}
+        interactive=run.get('scenario','interactive')=='interactive'
+        keys_drive=interactive and any(abs(float(value))>1e-6 for value in command)
+        script=run.get('morph_script') or []
+        script_now=None
+        if script:
+            due=[item for item in script if float(item.get('t',0))<=now]
+            script_now=due[-1] if due else None
+            if script_now and script_now.get('mode') and not fault:
+                token=(float(script_now['t']),script_now['mode'])
+                if script_sent!=token and morph.request(script_now['mode'],last_gate):script_sent=token
+            if script_now and 'vx' in script_now:script_vx=float(script_now['vx'])
+            if script_now and 'wz' in script_now:script_wz=float(script_now['wz'])
+        mission_out=None
+        if run.get('mission')=='auto' and not mission.started and now>1 and last_gate['contacts']>=4 and not fault:
+            mission.start()
+        if mission.active and not fault:
+            mission_out=mission.update(dt,state.position[0],morph.mode,morph.busy,bool(beacon and beacon.get('detected')))
+            if mission_out.get('morph') and not keys_drive:morph.request(mission_out['morph'],last_gate)
+        si_vx=si_vy=si_wz=0.
+        sourced=False
+        if fault:
+            sourced=True
+        elif keys_drive and morph.mode=='WHEEL_ROVER':
+            si_vx=float(command[0])*float(morph.morph['wheel_cruise'])
+            si_wz=float(command[1])*float(morph.morph['wheel_yaw_rate'])
+            sourced=True
+        elif script and not keys_drive:
+            si_vx,si_wz=script_vx,script_wz
+            sourced=True
+        elif mission_out and mission_out.get('active') and not keys_drive:
+            si_vx,si_wz=float(mission_out['vx']),float(mission_out['wz'])
+            sourced=True
+        elif link_si is not None and not runtime.watchdog_expired(now) and not manual_takeover and not keys_drive:
+            si_vx,si_vy,si_wz=float(link_si[0]),float(link_si[1]),float(link_si[2])
+            sourced=True
+        morph.update(dt,si_vx,si_wz,last_gate)
+        if morph_active:
+            profile='wheel' if morph.mode=='WHEEL_ROVER' else 'walk'
+            if profile!=leg_motor_profile:
+                _apply_leg_motors(morph.mode,morph_cfg,cfg,motors)
+                leg_motor_profile=profile
+        if morph.reanchor_pending:
+            estimator.reanchor_from_feet(rpy,q,qa,qr,suspension)
+            loco.adopt_measured_feet(state.feet)
+        loco.body.height_override=morph.height_override
+        loco.body.vertical_rate=0.16 if morph.height_override is not None else None
+        loco.body.rpy_offset=morph.rpy_offset
+        loco.body.xy_offset=morph.xy_offset
+        if morph.mode=='STEALTH_CRAWL' or morph.phase=='CRAWL_ENTER':
+            cfg['flat_swing_height']=min(base_swing,0.004)
+        else:cfg['flat_swing_height']=base_swing
+        if morph.gait_edge:loco.request_gait(morph.gait_edge)
+        if mission_out and mission_out.get('terrain'):
+            loco.terrain=True
+            locked=mission_out.get('terrain_gait')
+            if locked:loco.request_gait(str(locked))
+            else:loco.manual_gait=False
+        else:loco.terrain=terrain
+        if morph.freeze_velocity:drive_command=[0.,0.,0.]
+        elif sourced:drive_command=MotionCommand(si_vx,si_vy,si_wz)
+        elif keys_drive:drive_command=list(command)
+        drive_command=_bound_drive(drive_command,None if morph.freeze_velocity else morph.speed_cap,runtime.speed_scale,cfg.get('cruise_speed',.08))
+        modes_seen.add(morph.mode)
     try:
         if not fault:
-            targets,ankle_targets=loco.update(now,dt,command_si or command,state,suspension,wall_contact,loads)
-            if loco.recovery.state=='SAFE_STOP':
-                applied=actuator.previous or q
-                targets=applied
-            else:applied=actuator.send(dt,targets,ankle_targets)
+            # Fold, jack and crawl transitions unload the feet on purpose.
+            # A contact-loss probe during that window safe-stops a healthy morph.
+            if morph_active and (morph.busy or morph.joint_override or morph.reanchor_pending) and loco.recovery.state!='SAFE_STOP':
+                for leg in LEGS:loco.loss_times[leg]=0.
+                loco.recovery.state='WALK'
+                loco.recovery.reason=''
+                loco.recovery.elapsed=0.
+            holding=morph_active and morph.joint_override and loco.recovery.state!='SAFE_STOP'
+            if morph_active and loco_held and not holding:
+                loco.feet={leg:state.feet[leg][:] for leg in LEGS}
+                loco.swings.clear();loco.settling.clear();loco.ready=True
+                for leg in LEGS:loco.loss_times[leg]=0.
+                loco_held=False
+            if morph_active and morph.phase=='JACKING_UP':
+                # Measured XY from the wheel plant can sit inside the hip
+                # exclusion. The jack then rolls the body back every frame.
+                loco.feet=morph.jack_stance_feet(loco.body.position,loco.body.rpy)
+                loco.swings.clear();loco.settling.clear();loco.failed_legs.clear();loco.ready=True
+                state.reanchored.clear()
+                for leg in LEGS:
+                    loco.stance_heights[leg]=0.
+                    loco.ground_heights[leg]=0.
+                    loco.loss_times[leg]=0.
+            if morph_active and morph.fr_override:loco.loss_times['FR']=0.
+            if holding:
+                for leg in LEGS:loco.loss_times[leg]=0.
+                if morph.mode=='WHEEL_ROVER' and morph.phase=='IDLE':
+                    loco.body.position[0]=state.position[0]
+                    loco.body.position[1]=state.position[1]
+                    loco.body.position[2]=state.position[2]
+                    loco.body.rpy[2]=state.rpy[2]
+                targets={leg:morph.joint_override[leg][:] for leg in LEGS}
+                ankle_targets={leg:0. for leg in LEGS}
+                applied=actuator.send(dt,targets,ankle_targets)
+                loco_held=True
+            else:
+                targets,ankle_targets=loco.update(now,dt,drive_command,state,suspension,wall_contact,loads)
+                # The update re-holds when the jack is still airborne. Leaving
+                # that HOLD in place turns into a probe descent once morph goes idle.
+                if morph_active and (morph.busy or morph.reanchor_pending) and loco.recovery.state!='SAFE_STOP':
+                    loco.recovery.state='WALK'
+                    loco.recovery.reason=''
+                    loco.recovery.elapsed=0.
+                    loco.probe_origin_z=None
+                    loco.blocked=''
+                if morph_active and morph.fr_override and loco.recovery.state!='SAFE_STOP':
+                    targets={leg:values[:] for leg,values in targets.items()}
+                    targets['FR']=list(morph.fr_override)
+                    ankle_targets=dict(ankle_targets)
+                    ankle_targets['FR']=0.
+                    loco.loss_times['FR']=0.
+                if loco.recovery.state=='SAFE_STOP':
+                    applied=actuator.previous or q
+                    targets=applied
+                else:applied=actuator.send(dt,targets,ankle_targets)
         else:
             applied=actuator.previous or q
             targets=applied
@@ -228,6 +530,11 @@ while robot.step(step)!=-1:
         command=[0.,0.,0.]
         applied=actuator.previous or q
         targets=applied
+    if morph_active:
+        stopped=bool(fault) or loco.recovery.state=='SAFE_STOP'
+        mast_motor.setPosition(0. if stopped else float(morph.mast_target))
+        for name,motor in wheel_motors.items():
+            motor.setVelocity(0. if stopped else float(morph.wheel_omega[name]))
     if pending_action and now>=1.0 and state.confident and sum(state.contacts.values())>=4:
         if loco.request_action(pending_action):action_started=True;pending_action=None
         elif now>3:pending_action=None
@@ -236,6 +543,8 @@ while robot.step(step)!=-1:
         if fresh:
             image_data=fresh
             camera_range=max(fresh[0::4])-min(fresh[0::4])
+            if morph_active:
+                beacon=detect_beacon(fresh,camera.getWidth(),camera.getHeight())
         camera_last=now
     led.set(3 if fault or loco.recovery.state=='SAFE_STOP' else (2 if auto else 1))
     dq={leg:[(q[leg][i]-last_q[leg][i])/dt if last_q else 0. for i in range(3)] for leg in LEGS}
@@ -286,7 +595,62 @@ while robot.step(step)!=-1:
         'torques':{k:m.getTorqueFeedback() for k,m in motors.items()}}
     message.update(robot_state=asdict(snapshot),control_status=asdict(status),speed_status=loco.speed_manager.status,
                    suspension_stop=loco.suspension_stop,controller_wall_ms=(time.perf_counter()-tick_start)*1000)
+    if morph_active:
+        pairs=[]
+        thermal={}
+        for leg in LEGS:
+            for index,joint in enumerate(JOINTS):
+                key=f'{leg}_{joint}'
+                tau=motors[key].getTorqueFeedback()
+                thermal[key]=tau
+                pairs.append((tau,dq[leg][index]))
+        for name,motor in wheel_motors.items():
+            tau=motor.getTorqueFeedback()
+            thermal['wheel_'+name]=tau
+            pairs.append((tau,morph.wheel_omega[name]))
+        runtime.note_cycle(time.perf_counter()-tick_start)
+        runtime.update_power(dt,pairs)
+        runtime.update_thermal(dt,thermal)
+        embedded=runtime.snapshot()
+        message.update(morph_mode=morph.mode,morph_phase=morph.phase,morph_busy=morph.busy,
+                       morph_reject=morph.reject_reason,wheel_omega=morph.wheel_omega,
+                       beacon=beacon,mission_phase=mission.phase,embedded=embedded)
+        if run.get('morph_script') or run.get('mission')=='auto' or mission.started:
+            if now>=next_dump:
+                (capture_dir/'morph-status.json').write_text(json.dumps({
+                    'time':now,'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
+                    'modes_seen':sorted(modes_seen),'mission':mission.phase,'beacon':beacon,
+                    'position':state.position,'reject':morph.reject_reason}),encoding='utf-8')
+                next_dump=now+.5
     emitter.send(json.dumps(message).encode())
+    if morph_active and link is not None:
+        try:
+            if now>=next_telem:
+                telem={'t':round(now,3),'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
+                       'mission':mission.phase,'position':[round(v,3) for v in state.position],
+                       'rpy':[round(v,3) for v in rpy],'velocity':[round(v,3) for v in state.velocity],
+                       'beacon':beacon,'wheels':{k:round(v,3) for k,v in morph.wheel_omega.items()},
+                       'forces':{k:[round(x,2) for x in forces[k]] for k in LEGS},
+                       'torques':{k:round(motors[k].getTorqueFeedback(),3) for k in motors},
+                       'embedded':runtime.snapshot(),'rx':rx_count,
+                       'crc_failures':decoder.crc_failures,'dropped':decoder.dropped,'frames':decoder.frames,
+                       'elevation':_elevation_preview(loco.grid,state.position,rpy[2],now)}
+                payload=json.dumps(telem).encode()
+                if len(payload)>8000:
+                    telem.pop('elevation',None)
+                    payload=json.dumps(telem).encode()
+                link.sendto(pack_frame(MSG_TELEMETRY_SUMMARY,tx_seq,payload),gcs_addr)
+                tx_seq=(tx_seq+1)&0xFFFF
+                next_telem=now+float(morph.morph.get('telemetry_period_s',.08))
+            if image_data and now>=next_cam:
+                blob=encode_png(image_data,camera.getWidth(),camera.getHeight())
+                for piece in camera_chunks(cam_id,blob):
+                    link.sendto(pack_frame(MSG_CAMERA_CHUNK,tx_seq,piece),gcs_addr)
+                    tx_seq=(tx_seq+1)&0xFFFF
+                cam_id=(cam_id+1)&0xFFFF
+                next_cam=now+float(morph.morph.get('camera_period_s',.2))
+        except Exception:
+            pass
     for leg,check in loco.landing_checks.items():
         signature=(check['reflex'],check['contact'],check['wall'],check['safe'])
         if previous_reflexes.get(leg)!=signature:

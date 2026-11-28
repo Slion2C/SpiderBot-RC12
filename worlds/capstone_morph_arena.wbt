@@ -1,0 +1,54 @@
+#VRML_SIM R2025a utf8
+EXTERNPROTO "../protos/SpiderBotMorph.proto"
+WorldInfo { title "SpiderBot Morph Capstone Arena" basicTimeStep 8
+  coordinateSystem "ENU" gravity 9.81 randomSeed 42
+  contactProperties [
+    ContactProperties { material1 "robot" material2 "floor" coulombFriction [ 0.8 ]
+      bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
+    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 0.65 ]
+      bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
+    ContactProperties { material1 "robot" material2 "wheel" coulombFriction [ 0.05 ] bounce 0
+      bumpSound "" rollSound "" slideSound "" }
+  ]
+}
+Viewpoint { position 3.7 -2.4 1.35 orientation -0.2153016362 0.1823878482 0.9593643095 1.776714418
+  near 0.005 follow "SpiderBot" }
+Background { skyColor [ 0.08 0.10 0.13 ] }
+DirectionalLight { direction -0.3 0.4 -1 intensity 1.8 castShadows TRUE }
+DirectionalLight { direction 0.5 -0.5 -1 intensity 0.7 }
+DEF FLOOR Solid { translation 3.3 0.0 -0.01 name "floor" contactMaterial "floor"
+  children [ Shape { appearance PBRAppearance { baseColor .34 .37 .39 roughness 0.7 metalness 0.2 } geometry Box { size 9.0 4.6 0.02 } } ]
+  boundingObject Box { size 9.0 4.6 0.02 }
+}
+Pose { translation 1.2 0 0.002 children [
+      Shape { appearance PBRAppearance { baseColor .28 .36 .40 roughness 0.7 metalness 0.2 } geometry Box { size 2.4 1.6 0.001 } } ] }Pose { translation 2.4 0 0.002 children [
+      Shape { appearance PBRAppearance { baseColor .42 .28 .12 roughness 0.7 metalness 0.2 } geometry Box { size 0.9 1.4 0.001 } } ] }Pose { translation 4.3 0 0.002 children [
+      Shape { appearance PBRAppearance { baseColor .30 .33 .28 roughness 0.7 metalness 0.2 } geometry Box { size 1.8 1.6 0.001 } } ] }Pose { translation 5.9 0 0.002 children [
+      Shape { appearance PBRAppearance { baseColor .38 .22 .22 roughness 0.7 metalness 0.2 } geometry Box { size 1.4 1.6 0.001 } } ] }Pose { translation 2 0 0.18 children [
+      Shape { appearance PBRAppearance { baseColor .95 .45 .05 roughness 0.7 metalness 0.2 } geometry Box { size 0.01 0.7 0.08 } } ] }
+DEF ARCH_L Solid { translation 2.4 0.46 0.2 name "ARCH_L" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor .45 .32 .18 roughness 0.7 metalness 0.2 } geometry Box { size 0.8 0.12 0.4 } } ]
+      boundingObject Box { size 0.8 0.12 0.4 } }DEF ARCH_R Solid { translation 2.4 -0.46 0.2 name "ARCH_R" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor .45 .32 .18 roughness 0.7 metalness 0.2 } geometry Box { size 0.8 0.12 0.4 } } ]
+      boundingObject Box { size 0.8 0.12 0.4 } }DEF ARCH_TOP Solid { translation 2.4 0 0.205 name "ARCH_TOP" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor .55 .36 .16 roughness 0.7 metalness 0.2 } geometry Box { size 0.8 1.04 0.06 } } ]
+      boundingObject Box { size 0.8 1.04 0.06 } }DEF TERRAIN_0 Solid { translation 3.75 0 0.0125 name "TERRAIN_0" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor .40 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.42 1.3 0.025 } } ]
+      boundingObject Box { size 0.42 1.3 0.025 } }DEF TERRAIN_1 Solid { translation 4.25 0 0.015 name "TERRAIN_1" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor .40 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.48 1.3 0.03 } } ]
+      boundingObject Box { size 0.48 1.3 0.03 } }DEF TERRAIN_2 Solid { translation 4.85 0 0.014 name "TERRAIN_2" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor .40 .43 .38 roughness 0.7 metalness 0.2 } geometry Box { size 0.62 1.3 0.028 } } ]
+      boundingObject Box { size 0.62 1.3 0.028 } }DEF BEACON Solid { translation 6.15 0.0 0.18 name "beacon" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor 0.9 0.02 0.02 emissiveColor 0.55 0.0 0.0 roughness 0.35 }
+        geometry Box { size 0.05 0.22 0.36 } } ]
+      boundingObject Box { size 0.05 0.22 0.36 } }
+DEF SPIDER SpiderBotMorph { customData "{\"scenario\": \"interactive\", \"morph\": true, \"uneven\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999]}"
+  translation 0.35 0 0.117
+  rotation 0 0 1 0
+  massScale 1.0
+  torqueLimit 2.4
+}
+Robot { name "test_supervisor" supervisor TRUE controller "test_supervisor" customData "{\"scenario\": \"interactive\", \"morph\": true, \"uneven\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999]}"
+  children [ Emitter { name "command_emitter" channel 1 }
+    Receiver { name "telemetry_receiver" channel 2 } ]
+}
