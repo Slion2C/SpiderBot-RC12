@@ -1,5 +1,52 @@
 # SpiderBot RC12
 
+29 自由度轮足机器人：24 个腿关节、4 个轮毂、1 个桅杆俯仰。在 Webots R2025a 里切换五种形态，并用本机地面站做嵌入式链路答辩。原 RC12 六足验收保持不变，见文末。`config.json` 与 `protos/SpiderBot.proto` 未改。
+
+## 五态
+
+| 形态 | 按键 | 行为 |
+|---|---|---|
+| 轮式 `WHEEL_ROVER` | V | 四轮差速，腿收拢，桅杆折叠 |
+| 六足 `HEXAPOD_WALK` | H | 展开站立后按 Morph 步态行走 |
+| 低姿 `STEALTH_CRAWL` | X | 72 mm 站高，Tripod，过 175 mm 门洞 |
+| 哨兵 `SENTRY_GIMBAL` | G | 足端锁地，机身扫描红色信标 |
+| 招手 `WAVE_GREET` | B | 重心移入五足支撑后抬起 FR |
+
+K 启动或中止自动赛道。地面站按钮发送同一组形态名，`自动答辩剧本` 发送 `{mission: "start"}`。
+
+## 一键启动
+
+`Launch-Morph-Capstone.cmd` 重建 Morph 模型、打开地面站，并启动 `worlds/capstone_morph_arena.wbt`。`WEBOTS_HOME` 可覆盖默认 `D:\Webots`。8765 已在监听时只打开浏览器，不再启动第二个地面站。
+
+地面站：<http://127.0.0.1:8765>（机器人 UDP 47801，地面站 UDP 47800）。重复运行时若 HTTP 已存活则退出码 0；UDP 端口被占用时在标准错误打印占用信息并退出码 1。
+
+## 档位 2 实测
+
+| 项目 | 结果 |
+|---|---|
+| 轮式窗口峰值 | 0.838 m/s |
+| Morph 六足平地均值 | 0.123 m/s |
+| 5.2 m 赛道 | 82.5 s，终点 x = 5.032，任务 DONE，信标锁定，无自碰撞 |
+| 轮式 / 赛道最大倾角 | 12.59° / 10.18° |
+| RC12 平地 | 75.2 mm/s，与 `92869bb` 一致 |
+
+证据在 `results/morph-verify-20261127-230228`、`results/morph-verify-20261127-230322` 和 `results/acceptance-speed-recheck`。单元测试 98 项，含原有 93 项、C99 互测和地面站端口复用。
+
+## 固件与架构
+
+- [firmware/](firmware/)：与 [lib/embedded_protocol.py](lib/embedded_protocol.py) 字节一致的 ANSI C99 协议、看门狗和 8 ms 周期统计。无 `malloc`。`firmware/freertos_tasks_template.c` 可在没有 RTOS 头文件时审阅编译。
+- [docs/EMBEDDED-ARCHITECTURE.md](docs/EMBEDDED-ARCHITECTURE.md)：STM32H743 + ESP32-S3 映射、任务预算、总线带宽、降级状态机、选型与问答。
+
+```powershell
+D:\Webots\msys64\mingw64\bin\gcc.exe -std=c99 -O2 -Wall -Wextra -Werror firmware\spider_protocol.c firmware\spider_watchdog.c firmware\test_c_interop.c -o firmware\test_c_interop.exe
+.\firmware\test_c_interop.exe --self-test
+python -m unittest discover -s tests -v
+```
+
+---
+
+## 原 RC12 六足验收
+
 基于 Webots R2025a 和 Python 3.11 的六足侦察机器人仿真工程：六条腿、24 个主动关节、摄像头、深度感知和接触闭环控制。
 
 **当前状态：RC12 候选版。** 平地前进/后退、台阶、浅沟、Wave、Ripple 六个场景本机复测通过；平地稳态 **75.2 mm/s**（指令 80，达 94%）。`0.09`–`0.10 m/s` 档已解除代码上限，但未达 90% 判据，实测平地上限约 75 mm/s。完全离地跳跃与碎石矩阵仍未验收。详见 [测试报告](TEST-REPORT-RC12.md)。

@@ -17,3 +17,6 @@ worlds/*.wbproj
 *.key
 .DS_Store
 Thumbs.db
+firmware/*.exe
+firmware/*.o
+firmware/build/
