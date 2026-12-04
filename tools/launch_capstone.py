@@ -43,7 +43,7 @@ def find_webots(gui=True, env=None):
         Path("/Applications/Webots.app/Contents/MacOS"),
     ])
 
-    win_names = ("webotsw.exe", "webots.exe") if gui else ("webots.exe", "webotsw.exe")
+    win_names = ("webots.exe", "webotsw.exe")
     for home in homes:
         for rel in (
             *(Path("msys64/mingw64/bin") / n for n in win_names),

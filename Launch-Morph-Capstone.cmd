@@ -13,7 +13,7 @@ if not errorlevel 1 (
   start "SpiderBot GCS" /MIN python tools\ground_station.py
 )
 
-set "WEBOTS_EXE=%WEBOTS_HOME%\msys64\mingw64\bin\webotsw.exe"
-if not exist "%WEBOTS_EXE%" set "WEBOTS_EXE=%WEBOTS_HOME%\msys64\mingw64\bin\webots.exe"
+set "WEBOTS_EXE=%WEBOTS_HOME%\msys64\mingw64\bin\webots.exe"
+if not exist "%WEBOTS_EXE%" set "WEBOTS_EXE=%WEBOTS_HOME%\msys64\mingw64\bin\webotsw.exe"
 if not exist "%WEBOTS_EXE%" set "WEBOTS_EXE=%WEBOTS_HOME%\webots.exe"
 start "" "%WEBOTS_EXE%" --mode=realtime "%~dp0worlds\capstone_morph_arena.wbt"
