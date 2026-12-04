@@ -77,7 +77,7 @@ class SpeedManager:
         if collision or stop_contact:
             scale=min(scale,.5)
             reason='collision' if collision else 'suspension_stop'
-        self.should_safe_stop=self.cycles_failed>=2
+        self.should_safe_stop=(not self.cfg.get('disable_speed_safe_stop',False)) and self.cycles_failed>=2
         if self.should_safe_stop:scale=0.;reason='speed_tracking_two_cycles'
         self.status=dict(target_velocity_m_s=[command.vx,command.vy,command.wz],
             target_speed_m_s=requested,estimated_speed_m_s=actual,scale=scale,

@@ -163,7 +163,10 @@ leg_motor_profile=None
 modes_seen=set()
 manual_takeover=False
 rx_count=0
-tx_seq=1
+tx_seq_telem=1
+tx_seq_cam=1
+queued_morph=None
+queued_morph_until=0.
 cam_id=1
 next_telem=0.
 next_cam=.2
@@ -279,11 +282,22 @@ while robot.step(step)!=-1:
                                   (ord('G'),'SENTRY_GIMBAL'),(ord('B'),'WAVE_GREET')):
                 if key in pressed:
                     manual_takeover=True
-                    morph.request(mode_name,last_gate)
-            if any(command) or ord(' ') in keys:manual_takeover=True
+                    link_si=(0.,0.,0.)
+                    if loco.recovery.state=='SAFE_STOP' and not fault:loco.reset_recovery(estimator if last_snapshot else None)
+                    if morph.request(mode_name,last_gate):queued_morph=None
+                    else:queued_morph=mode_name;queued_morph_until=now+5.0
+            if ord('R') in pressed and not fault:
+                loco.reset_recovery(estimator if last_snapshot else None)
+            if any(command) or ord(' ') in keys:
+                manual_takeover=True
+                if any(command):queued_morph=None
             if ord('K') in pressed:
+                queued_morph=None
                 if mission.active:mission.abort()
-                else:mission.start()
+                else:
+                    link_si=None
+                    if loco.recovery.state=='SAFE_STOP' and not fault:loco.reset_recovery(estimator if last_snapshot else None)
+                    mission.start()
             elif manual_takeover and mission.active:mission.abort()
         if demo:command=[1. if 2<now<498 else 0.,0.,0.]
         previous=keys
@@ -313,17 +327,40 @@ while robot.step(step)!=-1:
             for msg_id, _seq, payload in decoder.feed(packet_udp):
                 rx_count+=1
                 runtime.feed(now)
-                if msg_id==MSG_COMMAND_VEL and len(payload)>=12:link_si=decode_velocity(payload)
+                if msg_id==MSG_COMMAND_VEL and len(payload)>=12:
+                    vel_cmd=decode_velocity(payload)
+                    link_si=vel_cmd
+                    if any(abs(v)>1e-6 for v in vel_cmd):
+                        queued_morph=None
+                        if mission.active:mission.abort()
+                        if loco.recovery.state=='SAFE_STOP' and not fault:
+                            loco.reset_recovery(estimator if last_snapshot else None)
                 elif msg_id==MSG_MORPH_REQ:
                     mode_name=decode_morph(payload)
-                    if mode_name:morph.request(mode_name,last_gate)
+                    if mode_name:
+                        if mission.active:mission.abort()
+                        link_si=(0.,0.,0.)
+                        if loco.recovery.state=='SAFE_STOP' and not fault:
+                            loco.reset_recovery(estimator if last_snapshot else None)
+                        if morph.request(mode_name,last_gate):queued_morph=None
+                        else:queued_morph=mode_name;queued_morph_until=now+5.0
                 elif msg_id==MSG_FAULT_INJECT and len(payload)>=2:
                     fault_name,enable=decode_fault(payload)
-                    if fault_name:runtime.inject(fault_name,enable)
+                    if fault_name:
+                        runtime.inject(fault_name,enable)
+                        if fault_name=='clear' or not enable:
+                            if loco.recovery.state=='SAFE_STOP':
+                                loco.reset_recovery(estimator if last_snapshot else None)
                 elif msg_id==MSG_MISSION_CTRL:
                     action=decode_mission(payload)
-                    if action=='start':mission.start()
+                    if action=='start':
+                        queued_morph=None
+                        link_si=None
+                        if loco.recovery.state=='SAFE_STOP' and not fault:
+                            loco.reset_recovery(estimator if last_snapshot else None)
+                        mission.start()
                     elif action in ('stop','estop'):
+                        queued_morph=None
                         mission.abort()
                         if action=='estop':link_si=(0.,0.,0.);command=[0.,0.,0.]
                 elif msg_id==MSG_HEARTBEAT:pass
@@ -405,6 +442,9 @@ while robot.step(step)!=-1:
                    'wheel_speed':max((abs(value) for value in morph.wheel_omega.values()),default=0.),
                    'feet':{leg:state.feet[leg][:] for leg in LEGS},
                    'com':state.com[:],'q':{leg:q[leg][:] for leg in LEGS},'beacon':beacon}
+        if queued_morph:
+            if now>queued_morph_until or fault:queued_morph=None
+            elif morph.request(queued_morph,last_gate):queued_morph=None
         interactive=run.get('scenario','interactive')=='interactive'
         keys_drive=interactive and any(abs(float(value))>1e-6 for value in command)
         script=run.get('morph_script') or []
@@ -429,6 +469,9 @@ while robot.step(step)!=-1:
         if fault:
             sourced=True
             cmd_source='FAULT'
+        elif queued_morph:
+            sourced=True
+            cmd_source='MORPH_BRAKE'
         elif keys_drive and morph.mode=='WHEEL_ROVER':
             si_vx=float(command[0])*float(morph.morph['wheel_cruise'])
             si_wz=float(command[1])*float(morph.morph['wheel_yaw_rate'])
@@ -489,7 +532,7 @@ while robot.step(step)!=-1:
                 loco.recovery.state='WALK'
                 loco.recovery.reason=''
                 loco.recovery.elapsed=0.
-            holding=morph_active and morph.joint_override and loco.recovery.state!='SAFE_STOP'
+            holding=morph_active and morph.joint_override is not None and (morph.mode=='WHEEL_ROVER' or morph.busy or loco.recovery.state!='SAFE_STOP')
             if morph_active and loco_held and not holding:
                 loco.feet={leg:state.feet[leg][:] for leg in LEGS}
                 loco.swings.clear();loco.settling.clear();loco.ready=True
@@ -546,7 +589,7 @@ while robot.step(step)!=-1:
         applied=actuator.previous or q
         targets=applied
     if morph_active:
-        stopped=bool(fault) or loco.recovery.state=='SAFE_STOP'
+        stopped=bool(fault) or (loco.recovery.state=='SAFE_STOP' and morph.mode!='WHEEL_ROVER' and not morph.busy)
         mast_motor.setPosition(0. if stopped else float(morph.mast_target))
         for name,motor in wheel_motors.items():
             motor.setVelocity(0. if stopped else float(morph.wheel_omega[name]))
@@ -641,9 +684,13 @@ while robot.step(step)!=-1:
     if morph_active and link is not None:
         try:
             if now>=next_telem:
+                cmd_vec=([drive_command.vx,drive_command.vy,drive_command.wz]
+                         if isinstance(drive_command,MotionCommand)
+                         else [drive_command[0],drive_command[1],drive_command[2] if len(drive_command)>2 else 0.])
                 telem={'t':round(now,3),'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
                        'mission':mission.phase,'cmd_source':cmd_source,
-                       'cmd_vel':[round(float(drive_command[0]),3),round(float(drive_command[1]),3),round(float(drive_command[2]),3)],
+                       'cmd_vel':[round(float(v),3) for v in cmd_vec],
+                       'recovery':loco.recovery.state,'reject':morph.reject_reason,'queued_morph':queued_morph,
                        'position':[round(v,3) for v in state.position],
                        'rpy':[round(v,3) for v in rpy],'velocity':[round(v,3) for v in state.velocity],
                        'contacts':{k:bool(state.contacts[k]) for k in LEGS},
@@ -658,14 +705,14 @@ while robot.step(step)!=-1:
                 if len(payload)>8000:
                     telem.pop('elevation',None)
                     payload=json.dumps(telem).encode()
-                link.sendto(pack_frame(MSG_TELEMETRY_SUMMARY,tx_seq,payload),gcs_addr)
-                tx_seq=(tx_seq+1)&0xFFFF
+                link.sendto(pack_frame(MSG_TELEMETRY_SUMMARY,tx_seq_telem,payload),gcs_addr)
+                tx_seq_telem=(tx_seq_telem+1)&0xFFFF
                 next_telem=now+float(morph.morph.get('telemetry_period_s',.08))
             if image_data and now>=next_cam:
                 blob=encode_png(image_data,camera.getWidth(),camera.getHeight())
                 for piece in camera_chunks(cam_id,blob):
-                    link.sendto(pack_frame(MSG_CAMERA_CHUNK,tx_seq,piece),gcs_addr)
-                    tx_seq=(tx_seq+1)&0xFFFF
+                    link.sendto(pack_frame(MSG_CAMERA_CHUNK,tx_seq_cam,piece),gcs_addr)
+                    tx_seq_cam=(tx_seq_cam+1)&0xFFFF
                 cam_id=(cam_id+1)&0xFFFF
                 next_cam=now+float(morph.morph.get('camera_period_s',.2))
         except Exception:

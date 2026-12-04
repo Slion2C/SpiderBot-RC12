@@ -133,6 +133,24 @@ class Locomotion:
         self.ready=True
         for leg in LEGS:self.loss_times[leg]=0.
 
+    def reset_recovery(self,state=None):
+        """Clear latched recovery/speed-stop states on operator reset or mode switch."""
+        self.recovery.state='WALK'
+        self.recovery.elapsed=0.
+        self.recovery.attempts=0
+        self.recovery.reason=''
+        self.speed_stop_started=None
+        self.speed_manager.cycles_failed=0
+        self.speed_manager.should_safe_stop=False
+        self.speed_manager.window=0.
+        self.speed_manager.target_integral=0.
+        self.speed_manager.actual_integral=0.
+        self.speed_manager.warmup=0.
+        self.blocked=''
+        self.failed_legs.clear()
+        for leg in LEGS:self.loss_times[leg]=0.
+        if state is not None:self.adopt_measured_feet(state.feet)
+
     def update(self,now,dt,command,state,suspensions,walls=None,loads=None):
         self.measured_state=state
         self.physical_command=command if isinstance(command,MotionCommand) else None

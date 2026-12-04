@@ -18,8 +18,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 from embedded_protocol import (
-    FrameDecoder, MSG_CAMERA_CHUNK, MSG_TELEMETRY_SUMMARY, pack_fault, pack_heartbeat,
-    pack_mission, pack_morph, pack_velocity, parse_camera_chunk,
+    FrameDecoder, MSG_CAMERA_CHUNK, MSG_COMMAND_VEL, MSG_FAULT_INJECT,
+    MSG_HEARTBEAT, MSG_MISSION_CTRL, MSG_MORPH_REQ, MSG_TELEMETRY_SUMMARY,
+    pack_fault, pack_heartbeat, pack_mission, pack_morph, pack_velocity, parse_camera_chunk,
 )
 
 HTML = ROOT / "tools" / "ground_station_ui.html"
@@ -43,7 +44,7 @@ class Hub:
         self.last_rx_monotonic = None
         self.png = b""
         self.chunks = {}
-        self.seq = 1
+        self.seqs = {}
         self.last_vel = (0.0, 0.0, 0.0)
         self.stop = False
 
@@ -54,9 +55,9 @@ class Hub:
         except OSError:
             pass
 
-    def _seq(self):
-        value = self.seq
-        self.seq = (self.seq + 1) & 0xFFFF
+    def _seq(self, msg_id):
+        value = self.seqs.get(msg_id, 1)
+        self.seqs[msg_id] = (value + 1) & 0xFFFF
         return value
 
     def send(self, frame):
@@ -66,17 +67,20 @@ class Hub:
         if "vel" in body:
             vx, vy, wz = (list(body["vel"]) + [0, 0, 0])[:3]
             self.last_vel = (float(vx), float(vy), float(wz))
-            self.send(pack_velocity(self._seq(), *self.last_vel))
+            self.send(pack_velocity(self._seq(MSG_COMMAND_VEL), *self.last_vel))
         if body.get("morph"):
-            self.send(pack_morph(self._seq(), str(body["morph"])))
+            self.last_vel = (0.0, 0.0, 0.0)
+            self.send(pack_velocity(self._seq(MSG_COMMAND_VEL), 0.0, 0.0, 0.0))
+            self.send(pack_morph(self._seq(MSG_MORPH_REQ), str(body["morph"])))
         if body.get("fault"):
-            self.send(pack_fault(self._seq(), str(body["fault"]), bool(body.get("enable", True))))
+            self.send(pack_fault(self._seq(MSG_FAULT_INJECT), str(body["fault"]), bool(body.get("enable", True))))
         if body.get("mission"):
-            self.send(pack_mission(self._seq(), str(body["mission"])))
+            self.last_vel = (0.0, 0.0, 0.0)
+            self.send(pack_mission(self._seq(MSG_MISSION_CTRL), str(body["mission"])))
         if body.get("stop"):
             self.last_vel = (0.0, 0.0, 0.0)
-            self.send(pack_velocity(self._seq(), 0.0, 0.0, 0.0))
-            self.send(pack_mission(self._seq(), "estop"))
+            self.send(pack_velocity(self._seq(MSG_COMMAND_VEL), 0.0, 0.0, 0.0))
+            self.send(pack_mission(self._seq(MSG_MISSION_CTRL), "estop"))
 
     def _on_frame(self, msg_id, payload):
         if msg_id == MSG_TELEMETRY_SUMMARY:
@@ -138,8 +142,8 @@ class Hub:
             if now - last_tx >= 0.1:
                 last_tx = now
                 try:
-                    self.send(pack_velocity(self._seq(), *self.last_vel))
-                    self.send(pack_heartbeat(self._seq(), int(now * 1000) & 0xFFFFFFFF))
+                    self.send(pack_velocity(self._seq(MSG_COMMAND_VEL), *self.last_vel))
+                    self.send(pack_heartbeat(self._seq(MSG_HEARTBEAT), int(now * 1000) & 0xFFFFFFFF))
                 except ConnectionResetError:
                     pass
                 except OSError:

@@ -68,10 +68,8 @@ class EmbeddedRuntime:
         mechanical = sum(abs(float(torque) * float(speed)) for torque, speed in pairs)
         self.power_w = self.base_w + mechanical / self.efficiency
         self.energy_j = max(0.0, self.energy_j - self.power_w * float(dt))
-        self.soc = self.energy_j / self.capacity_j if self.capacity_j else 0.0
-        if self.faults.get("low_battery"):
-            self.soc = min(self.soc, 0.05)
-            self.energy_j = self.soc * self.capacity_j
+        raw_soc = self.energy_j / self.capacity_j if self.capacity_j else 0.0
+        self.soc = min(raw_soc, 0.05) if self.faults.get("low_battery") else raw_soc
         self.voltage = self.v_empty + (self.v_full - self.v_empty) * self.soc
         self.speed_scale = 0.25 if self.soc < 0.08 or self.faults.get("low_battery") else 1.0
         if self.temp_limit:

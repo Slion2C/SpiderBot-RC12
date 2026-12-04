@@ -137,25 +137,35 @@ const SOURCE_LABELS = {
   SCRIPT: ["测试脚本驱动", "ok"],
   WATCHDOG: ["看门狗超时归零", "alert"],
   FAULT: ["倾斜/安全保护停机", "alert"],
+  MORPH_BRAKE: ["切换前自动制动", "warn"],
   TAKEOVER: ["手动接管", "warn"]
 };
+let tapTimer = null;
+const padButtons = {};
+function cancelTap() {
+  if (tapTimer) {
+    clearTimeout(tapTimer);
+    tapTimer = null;
+  }
+  Object.values(padButtons).forEach(b => b.classList.remove("active"));
+}
 const modeButtons = {};
 const modes = document.getElementById("modes");
 MODES.forEach(([label, name, keyHint]) => {
   const button = document.createElement("button");
   button.innerHTML = `${label}<kbd>${keyHint}</kbd>`;
-  button.onclick = () => post({morph: name});
+  button.onclick = () => { cancelTap(); post({morph: name}); };
   modeButtons[name] = button;
   modes.appendChild(button);
 });
 const missionBtn = document.createElement("button");
 missionBtn.innerHTML = `自动答辩剧本<kbd>K</kbd>`;
-missionBtn.onclick = () => post({mission: "start"});
+missionBtn.onclick = () => { cancelTap(); post({mission: "start"}); };
 modes.appendChild(missionBtn);
 const stopBtn = document.createElement("button");
 stopBtn.innerHTML = `急停<kbd>Space</kbd>`;
 stopBtn.className = "stop";
-stopBtn.onclick = () => post({stop: true, mission: "estop"});
+stopBtn.onclick = () => { cancelTap(); post({stop: true, mission: "estop"}); };
 modes.appendChild(stopBtn);
 
 const faultButtons = {};
@@ -185,6 +195,10 @@ function velVector(name) {
   if (name === "s") return [-lim.vx, 0, 0];
   if (name === "a") return [0, 0, lim.wz];
   if (name === "d") return [0, 0, -lim.wz];
+  if (robotMode === "WHEEL_ROVER") {
+    if (name === "q") return [lim.vx * 0.6, 0, lim.wz * 0.6];
+    if (name === "e") return [lim.vx * 0.6, 0, -lim.wz * 0.6];
+  }
   if (name === "q") return [0, lim.vy, 0];
   if (name === "e") return [0, -lim.vy, 0];
   return [0, 0, 0];
@@ -193,12 +207,38 @@ function velVector(name) {
   row.forEach(label => {
     const button = document.createElement("button");
     button.textContent = label || "·";
-    if (label === "停") button.onclick = () => post({vel: [0, 0, 0]});
-    else if (label) {
+    if (label === "停") {
+      button.onclick = () => { cancelTap(); post({vel: [0, 0, 0]}); };
+    } else if (label) {
       const name = label.toLowerCase();
-      button.onpointerdown = () => post({vel: velVector(name)});
-      button.onpointerup = () => post({vel: [0, 0, 0]});
-      button.onpointerleave = () => post({vel: [0, 0, 0]});
+      padButtons[name] = button;
+      let downAt = 0;
+      button.onpointerdown = ev => {
+        ev.preventDefault();
+        cancelTap();
+        downAt = performance.now();
+        try { button.setPointerCapture(ev.pointerId); } catch (_) {}
+        button.classList.add("active");
+        post({vel: velVector(name)});
+      };
+      const release = ev => {
+        if (!downAt) return;
+        const heldMs = performance.now() - downAt;
+        downAt = 0;
+        try { button.releasePointerCapture(ev.pointerId); } catch (_) {}
+        if (heldMs < 250) {
+          tapTimer = setTimeout(() => {
+            button.classList.remove("active");
+            tapTimer = null;
+            post({vel: [0, 0, 0]});
+          }, 1500);
+        } else {
+          button.classList.remove("active");
+          post({vel: [0, 0, 0]});
+        }
+      };
+      button.onpointerup = release;
+      button.onpointercancel = release;
     }
     pad.appendChild(button);
   });
@@ -210,8 +250,13 @@ function velFromKeys() {
   let vx = 0, vy = 0, wz = 0;
   if (held.has("w")) vx += lim.vx;
   if (held.has("s")) vx -= lim.vx;
-  if (held.has("q")) vy += lim.vy;
-  if (held.has("e")) vy -= lim.vy;
+  if (robotMode === "WHEEL_ROVER") {
+    if (held.has("q")) { vx += lim.vx * 0.6; wz += lim.wz * 0.6; }
+    if (held.has("e")) { vx += lim.vx * 0.6; wz -= lim.wz * 0.6; }
+  } else {
+    if (held.has("q")) vy += lim.vy;
+    if (held.has("e")) vy -= lim.vy;
+  }
   if (held.has("a")) wz += lim.wz;
   if (held.has("d")) wz -= lim.wz;
   return [vx, vy, wz];
@@ -357,8 +402,10 @@ async function tick() {
   });
 
   const cmdVel = state.cmd_vel || [0, 0, 0];
+  const queueTxt = state.queued_morph ? ` → 待切 ${state.queued_morph}` : "";
+  const recTxt = state.recovery && state.recovery !== "WALK" ? ` · 步态恢复:${state.recovery}` : "";
   document.getElementById("mode").textContent =
-    `形态 ${state.mode || "—"} (${state.phase || "—"}) · 剧本 ${state.mission || "—"} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]`;
+    `形态 ${state.mode || "—"} (${state.phase || "—"})${queueTxt} · 剧本 ${state.mission || "—"} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]${recTxt}`;
 
   const beacon = state.beacon || {};
   document.getElementById("beacon").textContent = beacon.detected

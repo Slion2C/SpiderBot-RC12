@@ -128,6 +128,10 @@ class RuntimeTests(unittest.TestCase):
         self.runtime.update_power(0.01, [])
         self.assertLessEqual(self.runtime.soc, 0.05)
         self.assertEqual(self.runtime.speed_scale, 0.25)
+        self.runtime.inject("clear")
+        self.runtime.update_power(0.01, [])
+        self.assertGreater(self.runtime.soc, 0.9)
+        self.assertEqual(self.runtime.speed_scale, 1.0)
 
 
 class MorphTests(unittest.TestCase):
