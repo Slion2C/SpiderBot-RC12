@@ -171,7 +171,7 @@ class Locomotion:
                 self.body.height_override=max(.08,min(.14,mc.target_height))
             base_speed={'tripod':self.cfg['cruise_speed'],'ripple':self.cfg['ripple_speed'],'wave':self.cfg['wave_speed']}[self.scheduler.mode]
             speed=max(base_speed,abs(mc.vx)) if not self.terrain else base_speed
-            turn_max=.12 if self.terrain else max(self.cfg.get('flat_turn_rate',.25),abs(mc.wz))
+            turn_max=self.cfg.get('terrain_turn_rate',.12) if self.terrain else max(self.cfg.get('flat_turn_rate',.25),abs(mc.wz))
             lat_max=min(speed,max(self.cfg.get('lateral_speed',.035),abs(mc.vy)))
             command=[max(-1.,min(1.,mc.vx/speed)) if speed>1e-6 else 0.,
                      max(-1.,min(1.,mc.wz/turn_max)) if turn_max>1e-6 else 0.,

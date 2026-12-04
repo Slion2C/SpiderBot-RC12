@@ -58,6 +58,12 @@ robot = Supervisor()
 run = json.loads(robot.getCustomData() or "{}")
 scenario = run.get("scenario", "interactive")
 step = int(robot.getBasicTimeStep())
+if scenario == "interactive" and not run.get("duration") and not run.get("timeline"):
+    # Pure interactive GUI session: skip 125 Hz contact-tree IPC and 300-col CSV
+    # disk logging so Webots maintains 1.00x real-time simulation speed.
+    while robot.step(step * 32) != -1:
+        pass
+    raise SystemExit(0)
 node = robot.getFromDef("SPIDER")
 emitter = robot.getDevice("command_emitter")
 receiver = robot.getDevice("telemetry_receiver")

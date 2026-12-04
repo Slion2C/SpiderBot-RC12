@@ -38,23 +38,24 @@ class BodyController:
             desired=[0.,0.,0.]
             self.limited='yaw_tracking'
         for i in range(3):
-            rate=self.cfg['motion_acceleration'] if i<2 else .4
+            rate=self.cfg['motion_acceleration'] if i<2 else self.cfg.get('yaw_acceleration',.4)
             self.velocity[i]+=max(-rate*dt,min(rate*dt,desired[i]-self.velocity[i]))
         vx,vy=rotate(self.velocity[0],self.velocity[1],self.rpy[2])
         self.position[0]+=vx*dt
         self.position[1]+=vy*dt
         self.rpy[2]+=self.velocity[2]*dt
         target=ground+(self.height_override if self.height_override is not None else self.cfg['stance_height'])+self.cfg['foot_radius']+vertical_offset
-        rate=.012 if vertical_rate is None else max(.005,float(vertical_rate))
+        rate=self.cfg.get('body_vertical_rate',.012) if vertical_rate is None else max(.005,float(vertical_rate))
         self.position[2]+=max(-rate*dt,min(rate*dt,target-self.position[2]))
         # Follow half of a measured, persistent slope, bounded to +/-8 degrees.
         target_rpy=[0.,0.]
         if normal:
             n=unrotate(normal,[0.,0.,self.rpy[2]])
             target_rpy=[-.5*math.atan2(n[1],n[2]),.5*math.atan2(n[0],n[2])]
+        att_rate=self.cfg.get('slope_attitude_rate',.08)
         for i in range(2):
             target=max(-.14,min(.14,target_rpy[i]))
-            self.rpy[i]+=max(-.08*dt,min(.08*dt,target-self.rpy[i]))
+            self.rpy[i]+=max(-att_rate*dt,min(att_rate*dt,target-self.rpy[i]))
 
     def _solve_with_offsets(self,feet,normals,suspensions,measured_pose,swing,effective,lengths,rpy_off,xy_off,check_limits=False):
         result={}

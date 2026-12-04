@@ -62,8 +62,8 @@ def _mast(cfg, morph):
       jointParameters HingeJointParameters {{ axis 0 1 0 anchor {hx} {hy} {hz}
         minStop {lo} maxStop {hi} position 0 dampingConstant 0.02 }}
       device [
-        RotationalMotor {{ name "mast_pitch" minPosition {lo} maxPosition {hi} maxTorque 2.0 maxVelocity 3.0
-          controlPID 18 0 0.05 sound "" }}
+        RotationalMotor {{ name "mast_pitch" minPosition {lo} maxPosition {hi} maxTorque 2.0 maxVelocity 5.5
+          controlPID 24 0 0.08 sound "" }}
         PositionSensor {{ name "mast_pitch_sensor" }}
       ]
       endPoint Solid {{ translation {hx} {hy} {hz} name "sensor_mast" contactMaterial "robot"

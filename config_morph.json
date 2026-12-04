@@ -30,7 +30,7 @@
     "pitch_amp": 0.22,
     "roll_amp": 0.16,
     "yaw_amp": 0.25,
-    "period_s": 6.0
+    "period_s": 2.6
   },
   "wave": {
     "com_shift": [-0.01, 0.025],
@@ -60,21 +60,21 @@
   },
   "http_port": 8765,
   "watchdog_timeout_s": 0.5,
-  "telemetry_period_s": 0.08,
-  "camera_period_s": 0.2,
+  "telemetry_period_s": 0.05,
+  "camera_period_s": 0.16,
   "nominal_period_s": 0.008,
   "transition": {
-    "lowering_s": 0.60,
-    "folding_s": 0.50,
-    "unfolding_s": 0.50,
-    "jacking_s": 0.70,
+    "lowering_s": 0.45,
+    "folding_s": 0.36,
+    "unfolding_s": 0.36,
+    "jacking_s": 0.65,
     "settling_s": 0.25,
     "crawl_s": 0.50,
-    "sentry_s": 0.35,
-    "wave_shift_s": 0.35,
-    "wave_lift_s": 0.25,
-    "wave_swing_s": 0.75,
-    "wave_plant_s": 0.35
+    "sentry_s": 0.18,
+    "wave_shift_s": 0.25,
+    "wave_lift_s": 0.18,
+    "wave_swing_s": 0.55,
+    "wave_plant_s": 0.25
   },
   "gate": {
     "min_feet": 4,
@@ -83,32 +83,36 @@
     "max_wheel_speed": 0.15
   },
   "crawl_gait": "tripod",
-  "crawl_speed_cap": 0.11,
+  "crawl_speed_cap": 0.15,
   "gait_overrides": {
     "disable_speed_safe_stop": true,
-    "max_velocity": 8.0,
-    "motor_acceleration": 65,
-    "motor_pid": [28.0, 0.0, 0.15],
-    "cruise_speed": 0.12,
-    "lateral_speed": 0.06,
-    "motion_acceleration": 0.25,
-    "flat_turn_rate": 0.45,
-    "flat_stride_cap": 0.072,
-    "terrain_stride_cap": 0.072,
-    "flat_settling_seconds": 0.065,
+    "max_velocity": 14.0,
+    "motor_acceleration": 90,
+    "motor_pid": [32.0, 0.0, 0.15],
+    "cruise_speed": 0.18,
+    "lateral_speed": 0.10,
+    "motion_acceleration": 0.75,
+    "yaw_acceleration": 2.2,
+    "flat_turn_rate": 1.05,
+    "terrain_turn_rate": 0.40,
+    "body_vertical_rate": 0.14,
+    "slope_attitude_rate": 0.35,
+    "flat_stride_cap": 0.088,
+    "terrain_stride_cap": 0.088,
+    "flat_settling_seconds": 0.042,
     "flat_early_settle_seconds": 0.016,
-    "ripple_speed": 0.058,
-    "wave_speed": 0.050,
+    "ripple_speed": 0.105,
+    "wave_speed": 0.088,
     "gait_periods": {
-      "tripod": 0.72,
-      "ripple": 1.4,
-      "wave": 2.4
+      "tripod": 0.52,
+      "ripple": 0.96,
+      "wave": 1.44
     },
-    "terrain_handover_seconds": 0.03
+    "terrain_handover_seconds": 0.024
   },
   "walk_motor": {
-    "acceleration": 120,
-    "pid": [52.0, 0.0, 0.15]
+    "acceleration": 165,
+    "pid": [56.0, 0.0, 0.18]
   },
   "body_collision": {
     "size": [0.22, 0.14, 0.036],

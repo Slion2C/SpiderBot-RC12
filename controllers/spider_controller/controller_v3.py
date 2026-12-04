@@ -504,9 +504,9 @@ while robot.step(step)!=-1:
             sourced=True
             cmd_source='KEYBOARD'
         elif keys_drive and morph.mode=='SENTRY_GIMBAL':
-            si_vx=float(command[0])*0.12
-            si_vy=float(command[2])*0.06
-            si_wz=float(command[1])*0.45
+            si_vx=float(command[0])*0.18
+            si_vy=float(command[2])*0.10
+            si_wz=float(command[1])*1.05
             sourced=True
             cmd_source='KEYBOARD'
         elif keys_drive:
@@ -538,7 +538,7 @@ while robot.step(step)!=-1:
             loco.adopt_measured_feet(state.feet)
         loco.body.height_override=morph.height_override
         loco.body.vertical_rate=(0.075 if morph.phase in ('CRAWL_ENTER','CRAWL_EXIT')
-                                 else (0.16 if morph.height_override is not None else None))
+                                 else (0.18 if morph.height_override is not None else None))
         loco.body.rpy_offset=morph.rpy_offset
         loco.body.xy_offset=morph.xy_offset
         if morph.mode=='STEALTH_CRAWL' or morph.phase=='CRAWL_ENTER':
@@ -675,46 +675,49 @@ while robot.step(step)!=-1:
     snapshot=RobotState(now,dict(position=state.position,rpy=state.rpy),state.velocity,rpy,q,dq,state.feet,
         contact_confidence,{k:state.residuals[k]>=.012 for k in LEGS},support_margin,
         min(loco.map_coverage.values(),default=0.))
-    saturated=any(abs(m.getTorqueFeedback())>=.98*run.get('max_torque',cfg['max_torque']) for m in motors.values())
-    status=ControlStatus(loco.scheduler.mode,state.velocity,loco.speed_manager.status.get('reason','') or loco.body.limited,
-        loco.action.telemetry(),loco.recovery.state,saturated,any(wall_contact.values()),fault or loco.recovery.reason)
-    message={'time':now,'command':command,'phase':loco.phase,'fault':fault,'rpy':rpy,
-        'ranges':range_values,'mode':'auto' if auto else 'manual','navigation_state':navigator.state,
-        'avoidance_turns':navigator.turns,'camera_ready':bool(image_data),
-        'camera_dynamic_range':camera_range,
-        'terrain_mode':terrain,'terrain_blocked':loco.blocked,'terrain_steps':loco.steps,
-        'planned_body_z':loco.body.position[2],'depth_frames':loco.grid.frames,
-        'estimated_position':state.position,'estimated_feet':state.feet,'estimated_velocity':state.velocity,
-        'estimate_confident':state.confident,'estimate_uncertainty':state.uncertainty,
-        'desired_position':loco.body.position,'desired_rpy':loco.body.rpy,'reference_velocity':loco.body.velocity,
-        'gait_mode':loco.scheduler.mode,'gait_switches':loco.scheduler.switches,
-        'recovery_state':loco.recovery.state,'recovery_attempts':loco.recovery.attempts,
-        'recovery_reason':loco.recovery.reason,
-        'action':loco.action.telemetry(),'motion_command':asdict(command_si) if command_si else None,'gait_transition':loco.transition_target,'gait_period_s':loco.scheduler.period,'depth_accelerated':loco.grid.accelerated,
-        'limit_reason':loco.body.limited,'contact_residuals':state.residuals,
-        'support_wait':loco.wait_reason,
-        'gate_usable':loco.gate_diag.get('usable',0),'gate_swing':loco.gate_diag.get('swing',0),
-        'gate_no_contact':loco.gate_diag.get('no_contact',0),'gate_low_load':loco.gate_diag.get('low_load',0),
-        'gate_high_residual':loco.gate_diag.get('high_residual',0),'gate_reason':loco.gate_diag.get('reason',''),
-        'period_s':loco.timing['period'],'period_scale':loco.timing['period_scale'],
-        'swing_duration_s':loco.timing['swing'],'settling_s':loco.timing['settling'],
-        'due_delta_s':loco.timing['due_delta'],'half_cycle_s':loco.timing['half_cycle'],
-        'map_coverage':loco.map_coverage,
-        'stale_depth_rejections':loco.grid.stale_rejections,
-        'anchor_repairs':sum(estimator.slip_repairs.values()),
-        'aux_depth_active':aux_active,'aux_depth_frames':aux_frames,
-        'depth_samples_body':loco.grid.last_samples,
-        'planned_feet':loco.feet,'swing_legs':loco.swing_legs,
-        'foot_forces':forces,'force_bias':loco.force_bias,
-        'reflexes':{leg:s.reflex for leg,s in loco.swings.items()},
-        'ankles':qa,'ankle_rolls':qr,'suspensions':suspension,
-        'ankle_torques':{k:m.getTorqueFeedback() for k,m in ankles.items()},'foot_contacts':raw,
-        'angles':{f'{leg}_{j}':v for leg in LEGS for j,v in zip(JOINTS,q[leg])},
-        'targets':{f'{leg}_{j}':v for leg in LEGS for j,v in zip(JOINTS,applied[leg])},
-        'raw_targets':{f'{leg}_{j}':v for leg in LEGS for j,v in zip(JOINTS,targets[leg])},
-        'torques':{k:m.getTorqueFeedback() for k,m in motors.items()}}
-    message.update(robot_state=asdict(snapshot),control_status=asdict(status),speed_status=loco.speed_manager.status,
-                   suspension_stop=loco.suspension_stop,controller_wall_ms=(time.perf_counter()-tick_start)*1000)
+    need_supervisor_telem=not (run.get('scenario','interactive')=='interactive' and not run.get('duration') and not run.get('timeline'))
+    message={}
+    if need_supervisor_telem:
+        saturated=any(abs(m.getTorqueFeedback())>=.98*run.get('max_torque',cfg['max_torque']) for m in motors.values())
+        status=ControlStatus(loco.scheduler.mode,state.velocity,loco.speed_manager.status.get('reason','') or loco.body.limited,
+            loco.action.telemetry(),loco.recovery.state,saturated,any(wall_contact.values()),fault or loco.recovery.reason)
+        message={'time':now,'command':command,'phase':loco.phase,'fault':fault,'rpy':rpy,
+            'ranges':range_values,'mode':'auto' if auto else 'manual','navigation_state':navigator.state,
+            'avoidance_turns':navigator.turns,'camera_ready':bool(image_data),
+            'camera_dynamic_range':camera_range,
+            'terrain_mode':terrain,'terrain_blocked':loco.blocked,'terrain_steps':loco.steps,
+            'planned_body_z':loco.body.position[2],'depth_frames':loco.grid.frames,
+            'estimated_position':state.position,'estimated_feet':state.feet,'estimated_velocity':state.velocity,
+            'estimate_confident':state.confident,'estimate_uncertainty':state.uncertainty,
+            'desired_position':loco.body.position,'desired_rpy':loco.body.rpy,'reference_velocity':loco.body.velocity,
+            'gait_mode':loco.scheduler.mode,'gait_switches':loco.scheduler.switches,
+            'recovery_state':loco.recovery.state,'recovery_attempts':loco.recovery.attempts,
+            'recovery_reason':loco.recovery.reason,
+            'action':loco.action.telemetry(),'motion_command':asdict(command_si) if command_si else None,'gait_transition':loco.transition_target,'gait_period_s':loco.scheduler.period,'depth_accelerated':loco.grid.accelerated,
+            'limit_reason':loco.body.limited,'contact_residuals':state.residuals,
+            'support_wait':loco.wait_reason,
+            'gate_usable':loco.gate_diag.get('usable',0),'gate_swing':loco.gate_diag.get('swing',0),
+            'gate_no_contact':loco.gate_diag.get('no_contact',0),'gate_low_load':loco.gate_diag.get('low_load',0),
+            'gate_high_residual':loco.gate_diag.get('high_residual',0),'gate_reason':loco.gate_diag.get('reason',''),
+            'period_s':loco.timing['period'],'period_scale':loco.timing['period_scale'],
+            'swing_duration_s':loco.timing['swing'],'settling_s':loco.timing['settling'],
+            'due_delta_s':loco.timing['due_delta'],'half_cycle_s':loco.timing['half_cycle'],
+            'map_coverage':loco.map_coverage,
+            'stale_depth_rejections':loco.grid.stale_rejections,
+            'anchor_repairs':sum(estimator.slip_repairs.values()),
+            'aux_depth_active':aux_active,'aux_depth_frames':aux_frames,
+            'depth_samples_body':loco.grid.last_samples,
+            'planned_feet':loco.feet,'swing_legs':loco.swing_legs,
+            'foot_forces':forces,'force_bias':loco.force_bias,
+            'reflexes':{leg:s.reflex for leg,s in loco.swings.items()},
+            'ankles':qa,'ankle_rolls':qr,'suspensions':suspension,
+            'ankle_torques':{k:m.getTorqueFeedback() for k,m in ankles.items()},'foot_contacts':raw,
+            'angles':{f'{leg}_{j}':v for leg in LEGS for j,v in zip(JOINTS,q[leg])},
+            'targets':{f'{leg}_{j}':v for leg in LEGS for j,v in zip(JOINTS,applied[leg])},
+            'raw_targets':{f'{leg}_{j}':v for leg in LEGS for j,v in zip(JOINTS,targets[leg])},
+            'torques':{k:m.getTorqueFeedback() for k,m in motors.items()}}
+        message.update(robot_state=asdict(snapshot),control_status=asdict(status),speed_status=loco.speed_manager.status,
+                       suspension_stop=loco.suspension_stop,controller_wall_ms=(time.perf_counter()-tick_start)*1000)
     if morph_active:
         pairs=[]
         thermal={}
@@ -732,9 +735,10 @@ while robot.step(step)!=-1:
         runtime.update_power(dt,pairs)
         runtime.update_thermal(dt,thermal)
         embedded=runtime.snapshot()
-        message.update(morph_mode=morph.mode,morph_phase=morph.phase,morph_busy=morph.busy,
-                       morph_reject=morph.reject_reason,wheel_omega=morph.wheel_omega,
-                       beacon=beacon,mission_phase=mission.phase,embedded=embedded)
+        if need_supervisor_telem:
+            message.update(morph_mode=morph.mode,morph_phase=morph.phase,morph_busy=morph.busy,
+                           morph_reject=morph.reject_reason,wheel_omega=morph.wheel_omega,
+                           beacon=beacon,mission_phase=mission.phase,embedded=embedded)
         if run.get('morph_script') or run.get('mission')=='auto' or mission.started:
             if now>=next_dump:
                 (capture_dir/'morph-status.json').write_text(json.dumps({
@@ -742,7 +746,8 @@ while robot.step(step)!=-1:
                     'modes_seen':sorted(modes_seen),'mission':mission.phase,'beacon':beacon,
                     'position':state.position,'reject':morph.reject_reason}),encoding='utf-8')
                 next_dump=now+.5
-    emitter.send(json.dumps(message).encode())
+    if need_supervisor_telem:
+        emitter.send(json.dumps(message).encode())
     if morph_active and link is not None:
         try:
             if now>=next_telem:

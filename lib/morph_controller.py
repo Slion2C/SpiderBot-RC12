@@ -329,12 +329,12 @@ class MorphController:
         yaw_lim = float(spec["yaw_amp"])
         manual = abs(vx) > 1e-4 or abs(vy) > 1e-4 or abs(wz) > 1e-4
         if manual:
-            u_pitch = -_clamp(float(vx) / 0.12, 1.0)
-            u_yaw = _clamp(float(wz) / 0.45, 1.0)
-            u_roll = -_clamp(float(vy) / 0.06, 1.0)
-            self._manual_rpy[0] = _clamp(self._manual_rpy[0] + u_roll * 0.45 * dt, roll_lim)
-            self._manual_rpy[1] = _clamp(self._manual_rpy[1] + u_pitch * 0.50 * dt, pitch_lim)
-            self._manual_rpy[2] = _clamp(self._manual_rpy[2] + u_yaw * 0.65 * dt, yaw_lim)
+            u_pitch = -_clamp(float(vx) / 0.18, 1.0)
+            u_yaw = _clamp(float(wz) / 1.05, 1.0)
+            u_roll = -_clamp(float(vy) / 0.10, 1.0)
+            self._manual_rpy[0] = _clamp(self._manual_rpy[0] + u_roll * 1.30 * dt, roll_lim)
+            self._manual_rpy[1] = _clamp(self._manual_rpy[1] + u_pitch * 1.50 * dt, pitch_lim)
+            self._manual_rpy[2] = _clamp(self._manual_rpy[2] + u_yaw * 1.85 * dt, yaw_lim)
             self._manual_hold = 8.0
             self._lock_rpy = [self._manual_rpy[1], self._manual_rpy[2]]
             self.sentry_state = "MANUAL"
@@ -348,9 +348,9 @@ class MorphController:
             cx = float(beacon.get("cx_norm", 0.0))
             cy = float(beacon.get("cy_norm", 0.0))
             if abs(cy) > 0.015:
-                self._lock_rpy[0] = _clamp(self._lock_rpy[0] + 0.70 * cy * dt, pitch_lim)
+                self._lock_rpy[0] = _clamp(self._lock_rpy[0] + 1.85 * cy * dt, pitch_lim)
             if abs(cx) > 0.015:
-                self._lock_rpy[1] = _clamp(self._lock_rpy[1] - 0.90 * cx * dt, yaw_lim)
+                self._lock_rpy[1] = _clamp(self._lock_rpy[1] - 2.25 * cx * dt, yaw_lim)
             self._manual_rpy = [0.0, self._lock_rpy[0], self._lock_rpy[1]]
             self.sentry_state = "LOCKED"
             desired = (0.0, self._lock_rpy[0], self._lock_rpy[1])
@@ -368,7 +368,7 @@ class MorphController:
         )
         if norm > 1.0:
             desired = (desired[0] / norm, desired[1] / norm, desired[2] / norm)
-        slew = 0.85 * dt
+        slew = 2.60 * dt
         for i in range(3):
             diff = desired[i] - self._gimbal_rpy[i]
             self._gimbal_rpy[i] += _clamp(diff, slew)

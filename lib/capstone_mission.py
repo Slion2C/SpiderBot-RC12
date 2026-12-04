@@ -47,12 +47,12 @@ class CapstoneMission:
             if x >= 2.65 and morph_mode == "STEALTH_CRAWL" and not morph_busy:
                 self.phase = "S3_TERRAIN_CLIMB"
             else:
-                return self._drive("STEALTH_CRAWL", morph_mode, morph_busy, 0.10, 0.0)
+                return self._drive("STEALTH_CRAWL", morph_mode, morph_busy, 0.14, 0.0)
         if self.phase == "S3_TERRAIN_CLIMB":
             if x >= 4.78 and morph_mode == "HEXAPOD_WALK" and not morph_busy:
                 self.phase = "S4_SENTRY_SEARCH"
             else:
-                out = self._drive("HEXAPOD_WALK", morph_mode, morph_busy, 0.06, 0.0)
+                out = self._drive("HEXAPOD_WALK", morph_mode, morph_busy, 0.088, 0.0)
                 out["terrain"] = morph_mode == "HEXAPOD_WALK" and not morph_busy
                 out["terrain_gait"] = "wave"
                 return out
@@ -61,7 +61,7 @@ class CapstoneMission:
                 self.beacon_time += float(dt)
             else:
                 self.beacon_time = 0.0
-            if self.beacon_time >= 0.8:
+            if self.beacon_time >= 0.55:
                 self.phase = "S5_WAVE_COMPLETE"
             else:
                 return self._drive("SENTRY_GIMBAL", morph_mode, morph_busy, 0.0, 0.0)

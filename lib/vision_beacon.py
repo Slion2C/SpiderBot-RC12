@@ -121,17 +121,27 @@ def encode_png(bgra, width, height):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
 
-    rows = []
-    stride = width * 4
-    for y in range(height):
-        base = y * stride
-        row = bytearray(1 + width * 3)
-        for x in range(width):
-            i = base + x * 4
-            o = 1 + x * 3
-            row[o] = raw[i + 2]
-            row[o + 1] = raw[i + 1]
-            row[o + 2] = raw[i]
-        rows.append(row)
+    try:
+        import numpy as np
+        arr = np.frombuffer(raw, dtype=np.uint8)[:width * height * 4].reshape(height, width, 4)
+        rgb = arr[:, :, 2::-1]
+        scanlines = np.empty((height, 1 + width * 3), dtype=np.uint8)
+        scanlines[:, 0] = 0
+        scanlines[:, 1:] = rgb.reshape(height, width * 3)
+        payload = scanlines.tobytes()
+    except ImportError:
+        rows = []
+        stride = width * 4
+        for y in range(height):
+            base = y * stride
+            row = bytearray(1 + width * 3)
+            for x in range(width):
+                i = base + x * 4
+                o = 1 + x * 3
+                row[o] = raw[i + 2]
+                row[o + 1] = raw[i + 1]
+                row[o + 2] = raw[i]
+            rows.append(row)
+        payload = b"".join(rows)
     ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"".join(rows), 3)) + chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(payload, 1)) + chunk(b"IEND", b"")

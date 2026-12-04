@@ -295,18 +295,18 @@ class MorphTests(unittest.TestCase):
 
     def test_gait_overrides_and_crawl_gait(self):
         self.assertEqual(self.morph_cfg["crawl_gait"], "tripod")
-        self.assertEqual(self.morph_cfg["crawl_speed_cap"], 0.11)
+        self.assertEqual(self.morph_cfg["crawl_speed_cap"], 0.15)
         self.assertEqual(self.morph_cfg["wheel_cruise"], 0.75)
         self.assertEqual(self.morph_cfg["wheel_max_speed"], 50.0)
-        self.assertEqual(self.morph_cfg["transition"]["lowering_s"], 0.60)
+        self.assertEqual(self.morph_cfg["transition"]["lowering_s"], 0.45)
         overrides = self.morph_cfg["gait_overrides"]
-        self.assertEqual(overrides["cruise_speed"], 0.12)
-        self.assertEqual(overrides["max_velocity"], 8.0)
-        self.assertEqual(overrides["motor_pid"], [28.0, 0.0, 0.15])
-        self.assertEqual(self.morph_cfg["walk_motor"]["acceleration"], 120)
-        self.assertEqual(self.morph_cfg["walk_motor"]["pid"], [52.0, 0.0, 0.15])
-        self.assertEqual(overrides["gait_periods"]["tripod"], 0.72)
-        self.assertEqual(overrides["flat_settling_seconds"], 0.065)
+        self.assertEqual(overrides["cruise_speed"], 0.18)
+        self.assertEqual(overrides["max_velocity"], 14.0)
+        self.assertEqual(overrides["motor_pid"], [32.0, 0.0, 0.15])
+        self.assertEqual(self.morph_cfg["walk_motor"]["acceleration"], 165)
+        self.assertEqual(self.morph_cfg["walk_motor"]["pid"], [56.0, 0.0, 0.18])
+        self.assertEqual(overrides["gait_periods"]["tripod"], 0.52)
+        self.assertEqual(overrides["flat_settling_seconds"], 0.042)
         self.assertTrue(self.morph.request("STEALTH_CRAWL", self.good))
         seen = set()
         for _ in range(200):
@@ -320,10 +320,10 @@ class MorphTests(unittest.TestCase):
         leg_cfg = dict(self.cfg)
         leg_cfg.update(overrides)
         proto = leg_model("FL", leg_cfg)
-        self.assertIn("maxVelocity 8.0", proto)
-        self.assertIn("controlPID 28 0 0.15", proto)
-        self.assertIn("acceleration 65", proto)
-        self.assertIn("maxVelocity 3.0", _mast(self.cfg, self.morph_cfg))
+        self.assertIn("maxVelocity 14.0", proto)
+        self.assertIn("controlPID 32 0 0.15", proto)
+        self.assertIn("acceleration 90", proto)
+        self.assertIn("maxVelocity 5.5", _mast(self.cfg, self.morph_cfg))
 
 
 class VisionAndMissionTests(unittest.TestCase):
@@ -357,11 +357,11 @@ class VisionAndMissionTests(unittest.TestCase):
             if out["phase"] == "S1_WHEEL_SPRINT" and out["vx"]:
                 self.assertAlmostEqual(out["vx"], 0.75)
             if out["phase"] == "S2_TUNNEL_PASS" and out["vx"]:
-                self.assertAlmostEqual(out["vx"], 0.10)
+                self.assertAlmostEqual(out["vx"], 0.14)
             if out["phase"] == "S3_TERRAIN_CLIMB":
                 self.assertEqual(out.get("terrain_gait"), "wave")
                 if out["vx"]:
-                    self.assertAlmostEqual(out["vx"], 0.06)
+                    self.assertAlmostEqual(out["vx"], 0.088)
             if out["done"]:
                 break
             wanted = out["morph"]
@@ -394,7 +394,7 @@ class VisionAndMissionTests(unittest.TestCase):
         self.assertIn("wheel_FL", wheel_fl)
         self.assertEqual(wheel_fl.count("Pose { rotation 1 0 0 1.57079632679"), 2)
         self.assertIn("mast_pitch", _mast(cfg, morph))
-        self.assertIn("maxVelocity 3.0", _mast(cfg, morph))
+        self.assertIn("maxVelocity 5.5", _mast(cfg, morph))
         self.assertIn('contactMaterial "wheel"', _wheel("FR", morph["wheel_axis"][1], morph))
 
 

@@ -36,7 +36,7 @@ class Hub:
             except OSError:
                 pass
         self.sock.bind((host, int(gcs_port)))
-        self.sock.settimeout(0.2)
+        self.sock.settimeout(0.04)
         self.decoder = FrameDecoder()
         self.lock = threading.Lock()
         self.state = {}
@@ -139,7 +139,7 @@ class Hub:
                 for msg_id, _seq, payload in self.decoder.feed(data):
                     self._on_frame(msg_id, payload)
             now = time.monotonic()
-            if now - last_tx >= 0.1:
+            if now - last_tx >= 0.05:
                 last_tx = now
                 try:
                     self.send(pack_velocity(self._seq(MSG_COMMAND_VEL), *self.last_vel))

@@ -25,11 +25,9 @@ SANDBOX_SCRIPT = [
     {"t": 9.0, "vx": 0.0, "wz": 0.5},
     {"t": 10.7, "vx": 0.0, "wz": 0.0},
     {"t": 11.0, "mode": "HEXAPOD_WALK", "vx": 0.0, "wz": 0.0},
-    # Jack is finished by ~12.2 s. 0.12 m/s is the stable hex cruise: 0.14 m/s
-    # reaches the window, then drops a stance foot and the mean falls back.
-    {"t": 13.0, "vx": 0.12, "wz": 0.0},
+    {"t": 13.0, "vx": 0.18, "wz": 0.0},
     {"t": 16.0, "mode": "STEALTH_CRAWL", "vx": 0.0, "wz": 0.0},
-    {"t": 18.0, "vx": 0.10, "wz": 0.0},
+    {"t": 18.0, "vx": 0.14, "wz": 0.0},
     {"t": 20.0, "mode": "HEXAPOD_WALK", "vx": 0.0, "wz": 0.0},
     {"t": 23.0, "mode": "SENTRY_GIMBAL", "vx": 0.0, "wz": 0.0},
     {"t": 27.0, "mode": "WAVE_GREET", "vx": 0.0, "wz": 0.0},

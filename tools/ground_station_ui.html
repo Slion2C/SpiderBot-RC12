@@ -195,9 +195,9 @@ let robotMode = "HEXAPOD_WALK";
 let localHistory = [];
 
 function driveLimits() {
-  if (robotMode === "WHEEL_ROVER") return {vx: 0.75, vy: 0.2, wz: 1.5};
-  if (robotMode === "STEALTH_CRAWL") return {vx: 0.10, vy: 0.04, wz: 0.25};
-  return {vx: 0.12, vy: 0.06, wz: 0.45};
+  if (robotMode === "WHEEL_ROVER") return {vx: 0.75, vy: 0.20, wz: 1.6};
+  if (robotMode === "STEALTH_CRAWL") return {vx: 0.15, vy: 0.08, wz: 0.65};
+  return {vx: 0.18, vy: 0.10, wz: 1.05};
 }
 function velVector(name) {
   const lim = driveLimits();
@@ -243,7 +243,7 @@ let centerPadBtn = null;
         downAt = 0;
         try { button.releasePointerCapture(ev.pointerId); } catch (_) {}
         if (heldMs < 250) {
-          const stepMs = robotMode === "SENTRY_GIMBAL" ? 360 : 1500;
+          const stepMs = robotMode === "SENTRY_GIMBAL" ? 180 : 1200;
           tapTimer = setTimeout(() => {
             button.classList.remove("active");
             tapTimer = null;
@@ -545,8 +545,13 @@ async function tick() {
     }));
   }
 }
-setInterval(() => tick().catch(() => {}), 200);
-setInterval(() => { document.getElementById("camera").src = "/api/camera.png?t=" + Date.now(); }, 200);
+let stateBusy = false;
+setInterval(() => {
+  if (stateBusy) return;
+  stateBusy = true;
+  tick().catch(() => {}).finally(() => { stateBusy = false; });
+}, 80);
+setInterval(() => { document.getElementById("camera").src = "/api/camera.png?t=" + Date.now(); }, 160);
 tick().catch(() => {});
 </script>
 </body>

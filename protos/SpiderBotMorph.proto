@@ -51,8 +51,8 @@ PROTO SpiderBotMorph [
       jointParameters HingeJointParameters { axis 0 1 0 anchor -0.03 0.0 0.055
         minStop -1.45 maxStop 0.05 position 0 dampingConstant 0.02 }
       device [
-        RotationalMotor { name "mast_pitch" minPosition -1.45 maxPosition 0.05 maxTorque 2.0 maxVelocity 3.0
-          controlPID 18 0 0.05 sound "" }
+        RotationalMotor { name "mast_pitch" minPosition -1.45 maxPosition 0.05 maxTorque 2.0 maxVelocity 5.5
+          controlPID 24 0 0.08 sound "" }
         PositionSensor { name "mast_pitch_sensor" }
       ]
       endPoint Solid { translation -0.03 0.0 0.055 name "sensor_mast" contactMaterial "robot"
@@ -169,8 +169,8 @@ PROTO SpiderBotMorph [
         minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
         device [
       RotationalMotor { name "FL_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "FL_hip_yaw_sensor" }
     ]
         endPoint DEF FL_COXA Solid { name "FL_coxa" contactMaterial "robot"
@@ -183,8 +183,8 @@ PROTO SpiderBotMorph [
               position -0.17541918112974186 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
               device [
       RotationalMotor { name "FL_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "FL_hip_pitch_sensor" }
     ]
               endPoint DEF FL_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974186
@@ -200,8 +200,8 @@ PROTO SpiderBotMorph [
                     position 1.6936541837311254 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
                     device [
       RotationalMotor { name "FL_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "FL_knee_pitch_sensor" }
     ]
                     endPoint DEF FL_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311254
@@ -274,8 +274,8 @@ PROTO SpiderBotMorph [
         minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
         device [
       RotationalMotor { name "ML_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "ML_hip_yaw_sensor" }
     ]
         endPoint DEF ML_COXA Solid { name "ML_coxa" contactMaterial "robot"
@@ -288,8 +288,8 @@ PROTO SpiderBotMorph [
               position -0.17541918112974209 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
               device [
       RotationalMotor { name "ML_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "ML_hip_pitch_sensor" }
     ]
               endPoint DEF ML_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974209
@@ -305,8 +305,8 @@ PROTO SpiderBotMorph [
                     position 1.6936541837311259 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
                     device [
       RotationalMotor { name "ML_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "ML_knee_pitch_sensor" }
     ]
                     endPoint DEF ML_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311259
@@ -379,8 +379,8 @@ PROTO SpiderBotMorph [
         minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
         device [
       RotationalMotor { name "RL_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "RL_hip_yaw_sensor" }
     ]
         endPoint DEF RL_COXA Solid { name "RL_coxa" contactMaterial "robot"
@@ -393,8 +393,8 @@ PROTO SpiderBotMorph [
               position -0.17541918112974209 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
               device [
       RotationalMotor { name "RL_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "RL_hip_pitch_sensor" }
     ]
               endPoint DEF RL_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974209
@@ -410,8 +410,8 @@ PROTO SpiderBotMorph [
                     position 1.6936541837311259 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
                     device [
       RotationalMotor { name "RL_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "RL_knee_pitch_sensor" }
     ]
                     endPoint DEF RL_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311259
@@ -484,8 +484,8 @@ PROTO SpiderBotMorph [
         minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
         device [
       RotationalMotor { name "FR_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "FR_hip_yaw_sensor" }
     ]
         endPoint DEF FR_COXA Solid { name "FR_coxa" contactMaterial "robot"
@@ -498,8 +498,8 @@ PROTO SpiderBotMorph [
               position -0.17541918112974186 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
               device [
       RotationalMotor { name "FR_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "FR_hip_pitch_sensor" }
     ]
               endPoint DEF FR_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974186
@@ -515,8 +515,8 @@ PROTO SpiderBotMorph [
                     position 1.6936541837311254 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
                     device [
       RotationalMotor { name "FR_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "FR_knee_pitch_sensor" }
     ]
                     endPoint DEF FR_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311254
@@ -589,8 +589,8 @@ PROTO SpiderBotMorph [
         minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
         device [
       RotationalMotor { name "MR_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "MR_hip_yaw_sensor" }
     ]
         endPoint DEF MR_COXA Solid { name "MR_coxa" contactMaterial "robot"
@@ -603,8 +603,8 @@ PROTO SpiderBotMorph [
               position -0.17541918112974209 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
               device [
       RotationalMotor { name "MR_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "MR_hip_pitch_sensor" }
     ]
               endPoint DEF MR_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974209
@@ -620,8 +620,8 @@ PROTO SpiderBotMorph [
                     position 1.6936541837311259 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
                     device [
       RotationalMotor { name "MR_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "MR_knee_pitch_sensor" }
     ]
                     endPoint DEF MR_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311259
@@ -694,8 +694,8 @@ PROTO SpiderBotMorph [
         minStop -1.0471975511965976 maxStop 1.0471975511965976 dampingConstant 0.001 }
         device [
       RotationalMotor { name "RR_hip_yaw" minPosition -1.0471975511965976 maxPosition 1.0471975511965976
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "RR_hip_yaw_sensor" }
     ]
         endPoint DEF RR_COXA Solid { name "RR_coxa" contactMaterial "robot"
@@ -708,8 +708,8 @@ PROTO SpiderBotMorph [
               position -0.17541918112974209 minStop -1.5707963267948966 maxStop 1.5707963267948966 dampingConstant 0.001 }
               device [
       RotationalMotor { name "RR_hip_pitch" minPosition -1.5707963267948966 maxPosition 1.5707963267948966
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "RR_hip_pitch_sensor" }
     ]
               endPoint DEF RR_FEMUR Solid { translation 0.04 0 0 rotation 0 1 0 -0.17541918112974209
@@ -725,8 +725,8 @@ PROTO SpiderBotMorph [
                     position 1.6936541837311259 minStop 0.0 maxStop 2.8797932657906435 dampingConstant 0.001 }
                     device [
       RotationalMotor { name "RR_knee_pitch" minPosition 0.0 maxPosition 2.8797932657906435
-        maxTorque IS torqueLimit maxVelocity 8.0
-        controlPID 28 0 0.15 acceleration 65 sound "" }
+        maxTorque IS torqueLimit maxVelocity 14.0
+        controlPID 32 0 0.15 acceleration 90 sound "" }
       PositionSensor { name "RR_knee_pitch_sensor" }
     ]
                     endPoint DEF RR_TIBIA TouchSensor { translation 0.085 0 0 rotation 0 1 0 1.6936541837311259
