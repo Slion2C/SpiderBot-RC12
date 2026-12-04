@@ -87,6 +87,25 @@ def _elevation_preview(grid,position,yaw,now,n=12,span=0.9):
         rows.append(row)
     return rows
 
+def _local_relief(grid,state,now):
+    foot_zs=[state.feet[k][2] for k in LEGS if state.contacts.get(k,False)]
+    base_z=min(foot_zs) if foot_zs else 0.
+    yaw=state.rpy[2]
+    cy,sy=math.cos(yaw),math.sin(yaw)
+    heights=list(foot_zs)
+    for lx in (-0.34,-0.20,-0.06,0.08,0.22,0.35,0.46):
+        for ly in (-0.24,-0.12,0.0,0.12,0.24):
+            wx=state.position[0]+cy*lx-sy*ly
+            wy=state.position[1]+sy*lx+cy*ly
+            sample=grid.sample(wx,wy,now,0.025)
+            if sample is not None:
+                h=float(sample[0])
+                # Ignore overhead tunnel lintels (>11 cm above stance soles);
+                # walkable terrain steps and gaps sit within +/-11 cm.
+                if -0.09<=h-base_z<=0.11:
+                    heights.append(h)
+    return (max(heights)-min(heights)) if len(heights)>=4 else 0.
+
 robot=Robot()
 cfg=json.loads((ROOT/'config.json').read_text(encoding='utf-8'))
 run=json.loads(robot.getCustomData() or '{}')
@@ -241,6 +260,9 @@ landing_events=[]
 previous_reflexes={}
 depth_disabled=False
 save_requested=False
+auto_terrain_until=0.
+auto_terrain_latched=False
+tracking_stuck_s=0.
 capture_dir=Path(run.get('result_dir',str(ROOT/'results'/'interactive')))
 capture_dir.mkdir(parents=True,exist_ok=True)
 print('HEX-24 v3 ready: W/S A/D Q/E; 1 tripod, 2 ripple, 3 wave, 0 adaptive; M auto, N manual, Space stop, R retry, P photo.',flush=True)
@@ -264,6 +286,7 @@ while robot.step(step)!=-1:
         if any(command) and loco.action.active:loco.action.cancel()
         if ord(' ') in keys:
             command=[0.,0.,0.];loco.action.cancel();command_si=None;pending_action=None
+            if morph_active:morph.reset_sentry_aim()
         for digit,mode in (('1','tripod'),('2','ripple'),('3','wave')):
             if ord(digit) in pressed:loco.request_gait(mode)
         if ord('0') in pressed:loco.manual_gait=False
@@ -362,6 +385,9 @@ while robot.step(step)!=-1:
                     elif action in ('stop','estop'):
                         queued_morph=None
                         mission.abort()
+                        morph.reset_sentry_aim()
+                        if loco.recovery.state!='WALK' and not fault:
+                            loco.reset_recovery(estimator if last_snapshot else None)
                         if action=='estop':link_si=(0.,0.,0.);command=[0.,0.,0.]
                 elif msg_id==MSG_HEARTBEAT:pass
         if link_si is not None and runtime.watchdog_expired(now):link_si=None
@@ -404,7 +430,7 @@ while robot.step(step)!=-1:
             loco.grid.ingest(depth.getRangeImage(),pose,orientation,now,body_boxes(q,qa,qr,suspension,cfg),timestamp)
         next_depth+=.064
     else:loco.grid.last_samples=[]
-    if terrain and cfg.get('aux_depth_enabled',True):
+    if (terrain or loco.terrain or run.get('uneven')) and cfg.get('aux_depth_enabled',True):
         low=len(loco.map_coverage)<6 or any(v<.8 for v in loco.map_coverage.values())
         if low:
             if coverage_low_since is None:coverage_low_since=now
@@ -477,6 +503,12 @@ while robot.step(step)!=-1:
             si_wz=float(command[1])*float(morph.morph['wheel_yaw_rate'])
             sourced=True
             cmd_source='KEYBOARD'
+        elif keys_drive and morph.mode=='SENTRY_GIMBAL':
+            si_vx=float(command[0])*0.12
+            si_vy=float(command[2])*0.06
+            si_wz=float(command[1])*0.45
+            sourced=True
+            cmd_source='KEYBOARD'
         elif keys_drive:
             cmd_source='KEYBOARD'
         elif script:
@@ -495,7 +527,7 @@ while robot.step(step)!=-1:
             cmd_source='WATCHDOG'
         elif manual_takeover:
             cmd_source='TAKEOVER'
-        morph.update(dt,si_vx,si_wz,last_gate)
+        morph.update(dt,si_vx,si_wz,last_gate,si_vy)
         if morph_active:
             profile='wheel' if (morph.mode=='WHEEL_ROVER' and morph.phase not in ('JACKING_UP','SETTLING')) else 'walk'
             if profile!=leg_motor_profile:
@@ -518,7 +550,23 @@ while robot.step(step)!=-1:
             locked=mission_out.get('terrain_gait')
             if locked:loco.request_gait(str(locked))
             else:loco.manual_gait=False
-        else:loco.terrain=terrain
+        elif not (mission_out and mission_out.get('active')) and run.get('uneven') and morph.mode=='HEXAPOD_WALK' and not morph.busy:
+            if _local_relief(loco.grid,state,now)>=0.009:
+                auto_terrain_until=max(auto_terrain_until,now+2.5)
+            if now<auto_terrain_until:
+                loco.terrain=True
+                if not auto_terrain_latched:
+                    loco.request_gait('wave')
+                    auto_terrain_latched=True
+            else:
+                loco.terrain=terrain
+                if auto_terrain_latched:
+                    loco.request_gait('tripod')
+                    auto_terrain_latched=False
+        else:
+            loco.terrain=terrain
+            auto_terrain_latched=False
+            auto_terrain_until=0.
         if morph.freeze_velocity:drive_command=[0.,0.,0.]
         elif sourced:drive_command=MotionCommand(si_vx,si_vy,si_wz)
         elif keys_drive:drive_command=list(command)
@@ -526,9 +574,10 @@ while robot.step(step)!=-1:
         modes_seen.add(morph.mode)
     try:
         if not fault:
-            # Fold, jack and crawl transitions unload the feet on purpose.
-            # A contact-loss probe during that window safe-stops a healthy morph.
-            if morph_active and (morph.busy or morph.joint_override or morph.reanchor_pending) and loco.recovery.state!='SAFE_STOP':
+            # Fold, jack, crawl and stationary sentry gimbal postures unload a corner foot by design.
+            # A contact-loss probe during that window drives the foot into a step face and safe-stops.
+            sentry_planted=morph_active and morph.mode=='SENTRY_GIMBAL' and sum(state.contacts.values())>=4
+            if morph_active and (morph.busy or morph.joint_override or morph.reanchor_pending or sentry_planted) and loco.recovery.state!='SAFE_STOP':
                 for leg in LEGS:loco.loss_times[leg]=0.
                 loco.recovery.state='WALK'
                 loco.recovery.reason=''
@@ -562,14 +611,22 @@ while robot.step(step)!=-1:
                 applied=actuator.send(dt,targets,ankle_targets)
                 loco_held=True
             else:
-                if morph_active and morph.busy and morph.joint_override is None and not morph.fr_override and not loco.swings:
+                if morph_active and (morph.busy or morph.mode=='SENTRY_GIMBAL') and morph.joint_override is None and not morph.fr_override and not loco.swings:
                     for leg in LEGS:
                         loco.feet[leg][2]=loco.stance_heights[leg]
                         loco.force_bias[leg]=0.
                 targets,ankle_targets=loco.update(now,dt,drive_command,state,suspension,wall_contact,loads)
-                # The update re-holds when the jack is still airborne. Leaving
-                # that HOLD in place turns into a probe descent once morph goes idle.
-                if morph_active and (morph.busy or morph.reanchor_pending) and loco.recovery.state!='SAFE_STOP':
+                if morph_active and loco.body.limited and not loco.swings and sum(state.contacts.values())>=4:
+                    tracking_stuck_s+=dt
+                    if tracking_stuck_s>=0.5:
+                        loco.body.position[:2]=state.position[:2]
+                        loco.body.rpy[2]=state.rpy[2]
+                        loco.body.velocity=[0.,0.,0.]
+                        loco.body.limited=''
+                        tracking_stuck_s=0.
+                else:tracking_stuck_s=0.
+                # The update re-holds when the jack is still airborne or sentry leans on 4+ legs.
+                if morph_active and (morph.busy or morph.reanchor_pending or sentry_planted) and loco.recovery.state!='SAFE_STOP':
                     loco.recovery.state='WALK'
                     loco.recovery.reason=''
                     loco.recovery.elapsed=0.
@@ -694,6 +751,9 @@ while robot.step(step)!=-1:
                          else [drive_command[0],drive_command[1],drive_command[2] if len(drive_command)>2 else 0.])
                 telem={'t':round(now,3),'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
                        'mission':mission.phase,'cmd_source':cmd_source,
+                       'gait':loco.scheduler.mode,'terrain_active':bool(loco.terrain),
+                       'sentry_state':morph.sentry_state,
+                       'gimbal_rpy':[round(math.degrees(v),1) for v in morph.rpy_offset],
                        'cmd_vel':[round(float(v),3) for v in cmd_vec],
                        'recovery':loco.recovery.state,'reject':morph.reject_reason,'queued_morph':queued_morph,
                        'position':[round(v,3) for v in state.position],

@@ -213,6 +213,41 @@ class MorphTests(unittest.TestCase):
         self.assertFalse(self.morph.request("WAVE_GREET", bad))
         self.assertEqual(self.morph.reject_reason, "support_margin")
 
+    def test_sentry_closed_loop_manual_and_step_clamp(self):
+        self.assertTrue(self.morph.request("SENTRY_GIMBAL", self.good))
+        _settle(self.morph, self.good)
+        for _ in range(15):
+            self.morph.update(0.05, 0.0, 0.0, self.good)
+        self.assertEqual(self.morph.sentry_state, "SCANNING")
+        beacon_right_low = dict(self.good, beacon={"detected": True, "cx_norm": 0.45, "cy_norm": 0.30})
+        for _ in range(25):
+            self.morph.update(0.05, 0.0, 0.0, beacon_right_low)
+        self.assertEqual(self.morph.sentry_state, "LOCKED")
+        self.assertLess(self.morph.rpy_offset[2], -0.05)
+        self.assertGreater(self.morph.rpy_offset[1], 0.05)
+        self.assertAlmostEqual(self.morph.rpy_offset[0], 0.0, places=2)
+        # Manual remote gimbal steering overrides and holds aim; reset returns to lock/scan.
+        for _ in range(20):
+            self.morph.update(0.05, 0.12, 0.45, beacon_right_low, vy=0.06)
+        self.assertEqual(self.morph.sentry_state, "MANUAL")
+        self.assertLess(self.morph.rpy_offset[1], 0.0)
+        self.assertGreater(self.morph.rpy_offset[2], 0.0)
+        self.morph.reset_sentry_aim()
+        self.morph.update(0.05, 0.0, 0.0, self.good)
+        self.assertEqual(self.morph.sentry_state, "SCANNING")
+        # Workspace clamping prevents ValueError when feet straddle uneven terrain steps.
+        body = BodyController(self.cfg)
+        body.position = [3.85, 0.0, 0.145]
+        stepped_feet = {
+            leg: [3.85 + neutral(leg, self.cfg)[0] + 0.045, neutral(leg, self.cfg)[1],
+                  0.050 if leg[0] == "F" else 0.025]
+            for leg in LEGS
+        }
+        body.rpy_offset = (0.28, 0.35, 0.40)
+        q_clamped, ankles_clamped = body.solve(stepped_feet, {}, {leg: 0.0 for leg in LEGS})
+        self.assertEqual(set(q_clamped.keys()), set(LEGS))
+        self.assertEqual(set(ankles_clamped.keys()), set(LEGS))
+
     def test_body_offset_and_wheel_odometry(self):
         body = BodyController(self.cfg)
         feet = {leg: [neutral(leg, self.cfg)[0], neutral(leg, self.cfg)[1], 0.0] for leg in LEGS}

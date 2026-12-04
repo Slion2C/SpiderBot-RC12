@@ -56,16 +56,12 @@ class BodyController:
             target=max(-.14,min(.14,target_rpy[i]))
             self.rpy[i]+=max(-.08*dt,min(.08*dt,target-self.rpy[i]))
 
-    def solve(self,feet,normals,suspensions,measured_pose=None,swing=()):
+    def _solve_with_offsets(self,feet,normals,suspensions,measured_pose,swing,effective,lengths,rpy_off,xy_off,check_limits=False):
         result={}
         ankles={}
-        # One reusable copy per call: only the tibia length varies by suspension.
-        effective=dict(self.cfg)
-        lengths=list(self.cfg['lengths'])
-        effective['lengths']=lengths
-        ox,oy=rotate(self.xy_offset[0],self.xy_offset[1],self.rpy[2])
+        ox,oy=rotate(xy_off[0],xy_off[1],self.rpy[2])
         biased=([self.position[0]+ox,self.position[1]+oy,self.position[2]],
-                [self.rpy[0]+self.rpy_offset[0],self.rpy[1]+self.rpy_offset[1],self.rpy[2]+self.rpy_offset[2]])
+                [self.rpy[0]+rpy_off[0],self.rpy[1]+rpy_off[1],self.rpy[2]+rpy_off[2]])
         for leg,p in feet.items():
             position,attitude=(measured_pose if measured_pose is not None and leg in swing else biased)
             normal=normals.get(leg,[0,0,1])
@@ -73,6 +69,10 @@ class BodyController:
             b=to_body(ankle,position,attitude)
             lengths[2]=self.cfg['lengths'][2]+suspensions[leg]
             q=inverse(body_to_leg(b,leg,self.cfg),effective)
+            if check_limits:
+                for angle,(lo,hi) in zip(q,self.cfg['joint_limits_deg']):
+                    if not math.radians(lo+1.5)<=angle<=math.radians(hi-1.5):
+                        raise ValueError('joint_limit')
             n=unrotate(normal,attitude)
             radial=n[0]*math.cos(BASE_YAW[leg]+q[0])+n[1]*math.sin(BASE_YAW[leg]+q[0])
             qa=math.atan2(radial,n[2])-q[1]-q[2]
@@ -80,6 +80,36 @@ class BodyController:
             result[leg]=q
             ankles[leg]=qa
         return result,ankles
+
+    def solve(self,feet,normals,suspensions,measured_pose=None,swing=()):
+        # One reusable copy per call: only the tibia length varies by suspension.
+        effective=dict(self.cfg)
+        lengths=list(self.cfg['lengths'])
+        effective['lengths']=lengths
+        has_rpy_off=any(abs(v)>1e-6 for v in self.rpy_offset)
+        try:
+            return self._solve_with_offsets(feet,normals,suspensions,measured_pose,swing,
+                                            effective,lengths,self.rpy_offset,self.xy_offset,has_rpy_off)
+        except ValueError:
+            if not has_rpy_off:
+                raise
+            # When body-gimbal attitude offset exceeds current stance reach (e.g.
+            # parked mid-stride on uneven terrain steps), clamp the attitude scale
+            # smoothly inside the feasible 6-leg kinematic workspace instead of faulting.
+            base=self._solve_with_offsets(feet,normals,suspensions,measured_pose,swing,
+                                          effective,lengths,(0.,0.,0.),self.xy_offset,False)
+            lo,hi=0.,1.
+            best=base
+            for _ in range(10):
+                mid=.5*(lo+hi)
+                scaled=(self.rpy_offset[0]*mid,self.rpy_offset[1]*mid,self.rpy_offset[2]*mid)
+                try:
+                    best=self._solve_with_offsets(feet,normals,suspensions,measured_pose,swing,
+                                                  effective,lengths,scaled,self.xy_offset,True)
+                    lo=mid
+                except ValueError:
+                    hi=mid
+            return best
 
     def preview(self,feet,normals,suspensions,horizons,velocity,excluded=()):
         position,rpy=self.position,self.rpy

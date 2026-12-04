@@ -53,6 +53,12 @@ class MorphController:
         self._wheel_now = {name: 0.0 for name in WHEELS}
         self.reanchor_pending = False
         self.scan_t = 0.0
+        self.sentry_state = "IDLE"
+        self._gimbal_rpy = [0.0, 0.0, 0.0]
+        self._manual_rpy = [0.0, 0.0, 0.0]
+        self._manual_hold = 0.0
+        self._lock_rpy = [0.0, 0.0]
+        self._origin_rpy = (0.0, 0.0, 0.0)
         self._origin_joints = None
         self._origin_height = cfg["stance_height"]
         self._origin_mast = 0.0
@@ -121,15 +127,24 @@ class MorphController:
 
     def sentry_rpy(self, t, beacon=None):
         spec = self.morph["sentry"]
+        roll_lim = float(spec["roll_amp"])
+        pitch_lim = float(spec["pitch_amp"])
+        yaw_lim = float(spec["yaw_amp"])
+        if beacon and beacon.get("detected"):
+            pitch = _clamp(0.25 * float(beacon.get("cy_norm", 0.0)), pitch_lim)
+            yaw = _clamp(-0.35 * float(beacon.get("cx_norm", 0.0)), yaw_lim)
+            return (0.0, pitch, yaw)
         period = max(0.5, float(spec["period_s"]))
         omega = 2.0 * math.pi / period
-        roll = float(spec["roll_amp"]) * math.sin(omega * t + 1.2)
-        pitch = float(spec["pitch_amp"]) * math.sin(omega * t)
-        yaw = float(spec["yaw_amp"]) * math.sin(0.5 * omega * t)
-        if beacon and beacon.get("detected"):
-            yaw = _clamp(yaw - 0.35 * float(beacon.get("cx_norm", 0.0)), float(spec["yaw_amp"]))
-            pitch = _clamp(pitch + 0.25 * float(beacon.get("cy_norm", 0.0)), float(spec["pitch_amp"]))
+        roll = 0.45 * roll_lim * math.sin(omega * t)
+        pitch = 0.75 * pitch_lim * math.sin(omega * t)
+        yaw = yaw_lim * math.sin(0.5 * omega * t)
         return (roll, pitch, yaw)
+
+    def reset_sentry_aim(self):
+        """Clear manual gimbal hold and return immediately to auto scan/target-lock."""
+        self._manual_hold = 0.0
+        self._manual_rpy = [0.0, 0.0, 0.0]
 
     def request(self, mode, sensors=None):
         sensors = sensors or {}
@@ -265,6 +280,7 @@ class MorphController:
     def _capture(self, sensors):
         self._origin_height = self.cfg["stance_height"] if self.height_override is None else self.height_override
         self._origin_mast = self.mast_target
+        self._origin_rpy = tuple(self._gimbal_rpy)
         measured = sensors.get("q")
         if self.joint_override:
             self._origin_joints = {leg: values[:] for leg, values in self.joint_override.items()}
@@ -286,6 +302,11 @@ class MorphController:
             self.phase_t = 0.0
             self.phase_duration = durations[name]
             self._capture(sensors)
+            if name == "SENTRY_ENTER":
+                self.scan_t = 0.0
+                self._manual_hold = 0.0
+                self._manual_rpy = [0.0, 0.0, 0.0]
+                self._lock_rpy = [self._gimbal_rpy[1], self._gimbal_rpy[2]]
             if name.startswith("WAVE_"):
                 self._set_mode("WAVE_GREET")
             if name == "CRAWL_ENTER":
@@ -301,9 +322,62 @@ class MorphController:
         elif final == "STEALTH_CRAWL":
             self.gait_edge = str(self.morph.get("crawl_gait", "tripod"))
 
-    def update(self, dt, vx=0.0, wz=0.0, sensors=None):
+    def _update_sentry(self, dt, vx, vy, wz, beacon):
+        spec = self.morph["sentry"]
+        roll_lim = float(spec["roll_amp"])
+        pitch_lim = float(spec["pitch_amp"])
+        yaw_lim = float(spec["yaw_amp"])
+        manual = abs(vx) > 1e-4 or abs(vy) > 1e-4 or abs(wz) > 1e-4
+        if manual:
+            u_pitch = -_clamp(float(vx) / 0.12, 1.0)
+            u_yaw = _clamp(float(wz) / 0.45, 1.0)
+            u_roll = -_clamp(float(vy) / 0.06, 1.0)
+            self._manual_rpy[0] = _clamp(self._manual_rpy[0] + u_roll * 0.45 * dt, roll_lim)
+            self._manual_rpy[1] = _clamp(self._manual_rpy[1] + u_pitch * 0.50 * dt, pitch_lim)
+            self._manual_rpy[2] = _clamp(self._manual_rpy[2] + u_yaw * 0.65 * dt, yaw_lim)
+            self._manual_hold = 8.0
+            self._lock_rpy = [self._manual_rpy[1], self._manual_rpy[2]]
+            self.sentry_state = "MANUAL"
+            desired = tuple(self._manual_rpy)
+        elif self._manual_hold > 0.0:
+            self._manual_hold = max(0.0, self._manual_hold - dt)
+            self._lock_rpy = [self._manual_rpy[1], self._manual_rpy[2]]
+            self.sentry_state = "MANUAL"
+            desired = tuple(self._manual_rpy)
+        elif beacon and beacon.get("detected"):
+            cx = float(beacon.get("cx_norm", 0.0))
+            cy = float(beacon.get("cy_norm", 0.0))
+            if abs(cy) > 0.015:
+                self._lock_rpy[0] = _clamp(self._lock_rpy[0] + 0.70 * cy * dt, pitch_lim)
+            if abs(cx) > 0.015:
+                self._lock_rpy[1] = _clamp(self._lock_rpy[1] - 0.90 * cx * dt, yaw_lim)
+            self._manual_rpy = [0.0, self._lock_rpy[0], self._lock_rpy[1]]
+            self.sentry_state = "LOCKED"
+            desired = (0.0, self._lock_rpy[0], self._lock_rpy[1])
+        else:
+            self.scan_t += dt
+            desired = self.sentry_rpy(self.scan_t, None)
+            self._lock_rpy = [desired[1], desired[2]]
+            self._manual_rpy = list(desired)
+            self.sentry_state = "SCANNING"
+        # Elliptical cone bound keeps simultaneous pitch+yaw+roll inside 6-foot friction/support limits.
+        norm = math.sqrt(
+            (desired[0] / max(1e-4, roll_lim)) ** 2
+            + (desired[1] / max(1e-4, pitch_lim)) ** 2
+            + (desired[2] / max(1e-4, yaw_lim)) ** 2
+        )
+        if norm > 1.0:
+            desired = (desired[0] / norm, desired[1] / norm, desired[2] / norm)
+        slew = 0.85 * dt
+        for i in range(3):
+            diff = desired[i] - self._gimbal_rpy[i]
+            self._gimbal_rpy[i] += _clamp(diff, slew)
+        self.rpy_offset = tuple(self._gimbal_rpy)
+
+    def update(self, dt, vx=0.0, wz=0.0, sensors=None, vy=0.0):
         sensors = sensors or {}
         dt = float(dt)
+        vx, vy, wz = float(vx), float(vy), float(wz)
         self.reanchor_pending = False
         self.gait_edge = None
         self._apply(sensors)
@@ -312,12 +386,15 @@ class MorphController:
             if self.phase_t >= self.phase_duration - 1e-9:
                 finished = self.phase
                 self._start_next(sensors)
-                if finished == "SETTLING":
+                if finished in ("SETTLING", "SENTRY_EXIT"):
                     self.reanchor_pending = True
                 self._apply(sensors)
         self._command_wheels(dt, vx, wz)
         if self.mode == "SENTRY_GIMBAL" and self.phase == "IDLE":
-            self.scan_t += dt
+            self._update_sentry(dt, vx, vy, wz, sensors.get("beacon"))
+        elif self.phase not in ("SENTRY_ENTER", "SENTRY_EXIT"):
+            self.sentry_state = "IDLE"
+            self._gimbal_rpy = [0.0, 0.0, 0.0]
         return self
 
     def _blend(self, start, end, u):
@@ -380,10 +457,18 @@ class MorphController:
             self.height_override = self._origin_height + (stance - self._origin_height) * quintic(u)
             self.mast_target = self._origin_mast + (mast_up - self._origin_mast) * quintic(u)
             self.freeze_velocity = True
-        elif phase in ("SENTRY_ENTER", "SENTRY_EXIT"):
+        elif phase == "SENTRY_ENTER":
             self.mast_target = mast_up
             self.freeze_velocity = True
-            self.rpy_offset = (0.0, 0.0, 0.0)
+            self.sentry_state = "ENTERING"
+            self.rpy_offset = tuple(self._gimbal_rpy)
+        elif phase == "SENTRY_EXIT":
+            self.mast_target = mast_up
+            self.freeze_velocity = True
+            self.sentry_state = "EXITING"
+            scale = 1.0 - quintic(u)
+            self._gimbal_rpy = [self._origin_rpy[i] * scale for i in range(3)]
+            self.rpy_offset = tuple(self._gimbal_rpy)
         elif phase == "WAVE_SHIFT":
             self.freeze_velocity = True
             self.xy_offset = tuple(value * quintic(u) for value in self.morph["wave"]["com_shift"])
@@ -415,7 +500,7 @@ class MorphController:
         elif self.mode == "SENTRY_GIMBAL":
             self.mast_target = mast_up
             self.freeze_velocity = True
-            self.rpy_offset = self.sentry_rpy(self.scan_t, sensors.get("beacon"))
+            self.rpy_offset = tuple(self._gimbal_rpy)
         elif self.mode == "WAVE_GREET":
             self.freeze_velocity = True
             self.mast_target = mast_up

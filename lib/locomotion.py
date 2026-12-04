@@ -147,9 +147,19 @@ class Locomotion:
         self.speed_manager.actual_integral=0.
         self.speed_manager.warmup=0.
         self.blocked=''
+        self.probe_origin_z=None
+        self.no_foothold_time=0.
+        self.transitioning=False
+        self.transition_target=None
+        self.transition_legs=[]
         self.failed_legs.clear()
         for leg in LEGS:self.loss_times[leg]=0.
-        if state is not None:self.adopt_measured_feet(state.feet)
+        if state is not None:
+            self.adopt_measured_feet(state.feet)
+            self.body.position=state.position[:]
+            self.body.rpy=[0.,0.,state.rpy[2]]
+            self.body.velocity=[0.,0.,0.]
+            self.body.limited=''
 
     def update(self,now,dt,command,state,suspensions,walls=None,loads=None):
         self.measured_state=state
@@ -554,21 +564,36 @@ class Locomotion:
             self.scheduler.clock+=dt
             if moving and enabled and not self.swings and not self.settling and math.hypot(*self.body.velocity[:2])<.002:
                 if self.transition_legs:
+                    self.transition_legs.sort(key=lambda k:0 if not state.contacts.get(k,False) else 1)
                     leg=self.transition_legs[0]
                     if leg in self.sensor_fault:
                         # Flagged after the switch started: drop it and let the
                         # remaining legs finish so the transition cannot stall.
                         self.transition_legs.pop(0)
                         leg=None
-                    points=[state.feet[k] for k in LEGS if k!=leg and state.contacts[k]] if leg else []
-                    if leg and len(points)>=5 and margin(points,state.com[:2])>=self.cfg['support_margin']:
+                    if leg:
                         n=neutral(leg,self.cfg)
                         desired=to_local([n[0],n[1],-self.cfg['stance_height']-self.cfg['foot_radius']],state.position,state.rpy)
+                        if state.contacts.get(leg,False) and math.dist(state.feet[leg][:2],desired[:2])<.022:
+                            self.transition_legs.pop(0)
+                            leg=None
+                    points=[state.feet[k] for k in LEGS if k!=leg and state.contacts[k]] if leg else []
+                    min_pts=5 if sum(1 for k in LEGS if state.contacts[k])>=5 else 4
+                    req_m=min(self.cfg['support_margin'],.012) if len(points)>=5 else self.cfg['support_margin']
+                    if leg and len(points)>=min_pts and margin(points,state.com[:2])>=req_m:
                         proposal=self.planner.choose(leg,desired,state.feet[leg],state.position,state.rpy,now,self.terrain,
                             [0.,0.,0.],max(.8,self.scheduler.period*(1-self.scheduler.beta)))
                         if proposal:
                             proposals[leg]=proposal;group=(leg,);self.transition_legs.pop(0)
+                        elif state.contacts.get(leg,False):
+                            # Already safely planted on a slab when neutral falls over a gap:
+                            # keep current anchor and let forward wave gait stride across.
+                            self.transition_legs.pop(0)
                         else:self.recovery.hold('gait_transition_no_foothold')
+                    elif leg and state.contacts.get(leg,False) and len(points)>=4:
+                        # Cannot lift with required margin right now, but foot is already
+                        # planted; skip stationary re-centering so forward gait can proceed.
+                        self.transition_legs.pop(0)
                 else:
                     self.scheduler.mode=self.transition_target;self.scheduler.requested=self.transition_target
                     self.scheduler.index=0;self.scheduler.due=self.scheduler.clock+.1;self.scheduler.switches+=1

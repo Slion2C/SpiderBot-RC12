@@ -25,6 +25,14 @@
   .fpv { position: relative; background: #050709; min-height: 190px; border-radius: 6px; overflow: hidden; border: 1px solid #1f2a37; }
   .fpv img { width: 100%; height: auto; display: block; }
   .box { position: absolute; border: 2px solid #ff4d4d; box-shadow: 0 0 8px rgba(255,77,77,.45); pointer-events: none; }
+  .crosshair { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); pointer-events: none; border: 1px dashed rgba(77,163,255,.75); border-radius: 50%; }
+  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(77,163,255,.85); }
+  .crosshair::before { left: 13px; top: -5px; width: 2px; height: 38px; }
+  .crosshair::after { top: 13px; left: -5px; height: 2px; width: 38px; }
+  .crosshair.locked { border-color: #52e5a8; box-shadow: 0 0 10px rgba(82,229,168,.55); }
+  .crosshair.locked::before, .crosshair.locked::after { background: #52e5a8; }
+  .gimbal-hud { position: absolute; left: 6px; top: 6px; padding: 2px 7px; border-radius: 4px; background: rgba(9,13,18,.82); border: 1px solid #2b425b; color: #bfe0ff; font-size: 11px; pointer-events: none; }
+  .gimbal-hud.locked { border-color: #2c7a5b; color: #9df3ce; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   button { background: #1e2835; color: #dce6f0; border: 1px solid #34465c; border-radius: 5px; padding: 5px 9px; font-size: 12.5px; cursor: pointer; transition: background .12s, border-color .12s; }
   button:hover { background: #2a394c; border-color: #4b6584; }
@@ -71,6 +79,8 @@
     <h2>FPV 图传与视觉信标 <small>320×200 PNG 分片 / UDP</small></h2>
     <div class="fpv">
       <img id="camera" alt="FPV">
+      <div id="fpv-crosshair" class="crosshair" hidden></div>
+      <div id="gimbal-hud" class="gimbal-hud" hidden></div>
       <div id="bbox" class="box" hidden></div>
     </div>
     <p id="beacon" class="subline">信标：未锁定</p>
@@ -203,12 +213,18 @@ function velVector(name) {
   if (name === "e") return [0, -lim.vy, 0];
   return [0, 0, 0];
 }
+let centerPadBtn = null;
 [["", "W", ""], ["A", "停", "D"], ["Q", "S", "E"]].forEach(row => {
   row.forEach(label => {
     const button = document.createElement("button");
     button.textContent = label || "·";
     if (label === "停") {
-      button.onclick = () => { cancelTap(); post({vel: [0, 0, 0]}); };
+      centerPadBtn = button;
+      button.onclick = () => {
+        cancelTap();
+        if (robotMode === "SENTRY_GIMBAL") post({stop: true});
+        else post({vel: [0, 0, 0]});
+      };
     } else if (label) {
       const name = label.toLowerCase();
       padButtons[name] = button;
@@ -227,11 +243,12 @@ function velVector(name) {
         downAt = 0;
         try { button.releasePointerCapture(ev.pointerId); } catch (_) {}
         if (heldMs < 250) {
+          const stepMs = robotMode === "SENTRY_GIMBAL" ? 360 : 1500;
           tapTimer = setTimeout(() => {
             button.classList.remove("active");
             tapTimer = null;
             post({vel: [0, 0, 0]});
-          }, 1500);
+          }, stepMs);
         } else {
           button.classList.remove("active");
           post({vel: [0, 0, 0]});
@@ -243,6 +260,17 @@ function velVector(name) {
     pad.appendChild(button);
   });
 });
+
+function syncPadLabels(mode) {
+  const sentry = mode === "SENTRY_GIMBAL";
+  const map = sentry
+    ? {w: "抬头", s: "低头", a: "左转", d: "右转", q: "左倾", e: "右倾"}
+    : {w: "W", s: "S", a: "A", d: "D", q: "Q", e: "E"};
+  Object.entries(map).forEach(([k, txt]) => {
+    if (padButtons[k]) padButtons[k].textContent = txt;
+  });
+  if (centerPadBtn) centerPadBtn.textContent = sentry ? "自动" : "停";
+}
 
 const held = new Set();
 function velFromKeys() {
@@ -402,15 +430,36 @@ async function tick() {
   });
 
   const cmdVel = state.cmd_vel || [0, 0, 0];
+  syncPadLabels(state.mode);
   const queueTxt = state.queued_morph ? ` → 待切 ${state.queued_morph}` : "";
+  const gaitTxt = state.gait ? ` · 步态 ${state.gait}${state.terrain_active ? "[自适应越障]" : ""}` : "";
+  const sentryLabels = {LOCKED: "闭环锁定", MANUAL: "手动指向", SCANNING: "巡逻扫描", ENTERING: "进入中", EXITING: "退出中"};
+  const sentryTxt = state.mode === "SENTRY_GIMBAL" && state.sentry_state ? ` · 云台:${sentryLabels[state.sentry_state] || state.sentry_state}` : "";
   const recTxt = state.recovery && state.recovery !== "WALK" ? ` · 步态恢复:${state.recovery}` : "";
   document.getElementById("mode").textContent =
-    `形态 ${state.mode || "—"} (${state.phase || "—"})${queueTxt} · 剧本 ${state.mission || "—"} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]${recTxt}`;
+    `形态 ${state.mode || "—"} (${state.phase || "—"})${queueTxt}${gaitTxt}${sentryTxt} · 剧本 ${state.mission || "—"} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]${recTxt}`;
 
   const beacon = state.beacon || {};
   document.getElementById("beacon").textContent = beacon.detected
-    ? `信标：已锁定 (${beacon.color}) · 置信度 ${Number(beacon.confidence || 0).toFixed(2)}`
+    ? `信标：已锁定 (${beacon.color}) · 偏差 (${Number(beacon.cx_norm || 0).toFixed(2)}, ${Number(beacon.cy_norm || 0).toFixed(2)}) · 置信度 ${Number(beacon.confidence || 0).toFixed(2)}`
     : "信标：未锁定";
+
+  const crosshair = document.getElementById("fpv-crosshair");
+  const gimbalHud = document.getElementById("gimbal-hud");
+  if (state.mode === "SENTRY_GIMBAL") {
+    const gRpy = state.gimbal_rpy || [0, 0, 0];
+    const locked = state.sentry_state === "LOCKED";
+    crosshair.hidden = false;
+    crosshair.className = "crosshair" + (locked ? " locked" : "");
+    gimbalHud.hidden = false;
+    gimbalHud.className = "gimbal-hud" + (locked ? " locked" : "");
+    const tag = state.sentry_state === "LOCKED" ? "视觉闭环已锁定"
+      : (state.sentry_state === "MANUAL" ? "手动云台指向 (点[自动]恢复巡逻)" : "哨兵巡逻扫描");
+    gimbalHud.textContent = `${tag} · R/P/Y ${gRpy.map(v => Number(v).toFixed(1) + "°").join("/")}`;
+  } else {
+    crosshair.hidden = true;
+    gimbalHud.hidden = true;
+  }
 
   const pos = state.position || null;
   const rpy = state.rpy || null;
