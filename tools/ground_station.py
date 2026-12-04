@@ -4,7 +4,9 @@ Listens on 127.0.0.1:8765. Robot telemetry arrives on UDP 47800 and commands
 leave toward UDP 47801. No third-party packages.
 """
 import argparse
+from collections import deque
 import json
+import math
 import socket
 import sys
 import threading
@@ -27,11 +29,18 @@ class Hub:
     def __init__(self, host, robot_port, gcs_port):
         self.robot = (host, int(robot_port))
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        if hasattr(socket, "SIO_UDP_CONNRESET"):
+            try:
+                self.sock.ioctl(socket.SIO_UDP_CONNRESET, False)
+            except OSError:
+                pass
         self.sock.bind((host, int(gcs_port)))
         self.sock.settimeout(0.2)
         self.decoder = FrameDecoder()
         self.lock = threading.Lock()
         self.state = {}
+        self.history = deque(maxlen=150)
+        self.last_rx_monotonic = None
         self.png = b""
         self.chunks = {}
         self.seq = 1
@@ -76,8 +85,26 @@ class Hub:
             except (UnicodeDecodeError, json.JSONDecodeError):
                 return
             with self.lock:
+                self.last_rx_monotonic = time.monotonic()
                 state["link_crc_failures"] = self.decoder.crc_failures
                 state["link_dropped"] = self.decoder.dropped
+                t_val = state.get("t")
+                if t_val is not None:
+                    t_num = float(t_val)
+                    if self.history and t_num + 0.05 < self.history[-1][0]:
+                        self.history.clear()
+                    emb = state.get("embedded") or {}
+                    tim = emb.get("timing") or {}
+                    vel = state.get("velocity") or [0.0, 0.0, 0.0]
+                    speed = math.hypot(float(vel[0]), float(vel[1])) if len(vel) >= 2 else 0.0
+                    self.history.append([
+                        round(t_num, 2),
+                        round(float(emb.get("power_w") or 0.0), 2),
+                        round(speed, 3),
+                        round(float(tim.get("max_ms") or 0.0), 2),
+                        round(float(tim.get("jitter_ms") or 0.0), 2),
+                        round(float(emb.get("soc") if emb.get("soc") is not None else 1.0) * 100.0, 1),
+                    ])
                 self.state = state
         elif msg_id == MSG_CAMERA_CHUNK and len(payload) >= 10:
             frame_id, index, count, total, piece = parse_camera_chunk(payload)
@@ -98,10 +125,12 @@ class Hub:
             data = None
             try:
                 data, _addr = self.sock.recvfrom(65535)
-            except socket.timeout:
+            except (socket.timeout, ConnectionResetError):
                 pass
             except OSError:
-                break
+                if self.stop:
+                    break
+                continue
             if data:
                 for msg_id, _seq, payload in self.decoder.feed(data):
                     self._on_frame(msg_id, payload)
@@ -111,8 +140,11 @@ class Hub:
                 try:
                     self.send(pack_velocity(self._seq(), *self.last_vel))
                     self.send(pack_heartbeat(self._seq(), int(now * 1000) & 0xFFFFFFFF))
+                except ConnectionResetError:
+                    pass
                 except OSError:
-                    break
+                    if self.stop:
+                        break
 
 
 def make_handler(hub):
@@ -135,7 +167,13 @@ def make_handler(hub):
                 self._send(200, HTML.read_text(encoding="utf-8"), "text/html; charset=utf-8")
             elif path == "/api/state":
                 with hub.lock:
-                    payload = json.dumps(hub.state).encode("utf-8")
+                    snapshot = dict(hub.state)
+                    snapshot["link_online"] = (
+                        hub.last_rx_monotonic is not None
+                        and (time.monotonic() - hub.last_rx_monotonic) < 1.0
+                    )
+                    snapshot["history"] = list(hub.history)
+                    payload = json.dumps(snapshot).encode("utf-8")
                 self._send(200, payload, "application/json")
             elif path == "/api/camera.png":
                 with hub.lock:

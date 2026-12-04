@@ -2,7 +2,7 @@
 
 本文把 SpiderBot-RC12 的 Webots 控制器映射到一套可答辩的实机划分：STM32H743 做 8 ms 运动控制，ESP32-S3 做相机与 Wi-Fi，腿和轮走总线舵机 / 轮毂驱动。文中的 WCET、带宽和图像大小是**分配预算**，不是已在芯片上测得的时间或流量。
 
-仿真侧的字节合同在 [lib/embedded_protocol.py](../lib/embedded_protocol.py)。MCU 参考实现在 [firmware/](../firmware/)，无 `malloc`，帧字节与 Python 一致。电池焦耳积分和温升积分仍在 [lib/embedded_runtime.py](../lib/embedded_runtime.py)；C 模块只消费 SOC 和温度告警，并给出同一套速度比例。
+仿真侧的字节合同在 [lib/embedded_protocol.py](../lib/embedded_protocol.py)，运动学与整机姿态求解在 [lib/kinematics.py](../lib/kinematics.py) 与 [lib/body_controller.py](../lib/body_controller.py)。MCU 参考实现在 [firmware/](../firmware/)，无 `malloc`，协议帧字节与 Python 一致，29 自由度单精度正/逆运动学与差速轮解算与 Python 误差小于 $10^{-5}$ rad/m。电池焦耳积分和温升积分仍在 [lib/embedded_runtime.py](../lib/embedded_runtime.py)；C 模块消费 SOC 和温度告警，并给出同一套速度比例。
 
 ## 1. 分层映射
 
@@ -28,7 +28,8 @@ flowchart LR
 
 | Webots / Python | 实机 |
 |---|---|
-| `controllers/spider_controller/controller_v3.py` 的 8 ms 循环 | `Task_Control_125Hz` |
+| `controllers/spider_controller/controller_v3.py` 的 8 ms 循环 | `Task_Control_125Hz`（调用 `spider_control_step_once`） |
+| `kinematics.py` + `BodyController.solve` + `MorphController.differential` | `spider_kinematics.c`（`spider_pose_solve_6legs`、`spider_leg_inverse`、`spider_wheel_differential`） |
 | `FrameDecoder`、`pack_*` | `spider_decoder_t`、`spider_pack_*` |
 | `EmbeddedRuntime` 看门狗与周期统计 | `spider_watchdog_t`、`spider_cycle_monitor_t` |
 | UDP 47801 机器人 / 47800 地面站 | ESP32-S3 Wi-Fi UDP，不走经典 CAN |
@@ -149,7 +150,7 @@ stateDiagram-v2
 ## 6. 答辩问答
 
 **为什么主体是 Python，还提供 C？**  
-Webots 控制器和地面站用 Python。`firmware/` 是给 MCU 移植看的参考：同一帧、同一 CRC、同一看门狗和速度比例，并且主机测试把两边的字节对齐。
+Webots 控制器和地面站用 Python。`firmware/` 是给 MCU 移植看的参考：不仅有同一套协议编解码、CRC-16、看门狗和速度比例，还包含完整的单精度 29 自由度正/逆运动学、六腿整机姿态 + 踝保平求解（`spider_pose_solve_6legs`）与四轮差速解算（`spider_wheel_differential`），主机单测跨进程逐项校验两边字节与浮点输出。
 
 **为什么不能 malloc？**  
 8 ms 任务使用静态解码缓冲和固定 250 拍的周期数组。解码器容量是 `7 + 8192 + 2` 字节，长度字段超过 8192 记一次 CRC 失败并丢弃 1 字节，不等待。

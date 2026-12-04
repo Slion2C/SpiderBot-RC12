@@ -3,52 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpiderBot 地面站</title>
+<title>SpiderBot 嵌入式地面站</title>
 <style>
   :root { color-scheme: dark; }
-  body { margin: 0; background: #101418; color: #d5dde6; font: 14px/1.4 "Segoe UI", sans-serif; }
-  header { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; background: #0b0e12; border-bottom: 1px solid #243040; }
-  h1 { font-size: 16px; margin: 0; letter-spacing: .04em; }
-  main { display: grid; grid-template-columns: 1.3fr .9fr .9fr; gap: 12px; padding: 12px; }
-  section { background: #171d24; border: 1px solid #2a3544; border-radius: 8px; padding: 10px; }
-  h2 { margin: 0 0 8px; font-size: 13px; color: #8eb4d4; font-weight: 600; }
-  .fpv { position: relative; background: #000; min-height: 200px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d1117; color: #d8e1ea; font: 13.5px/1.45 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; background: #090c10; border-bottom: 1px solid #222e3c; }
+  .title-wrap { display: flex; align-items: center; gap: 10px; }
+  h1 { font-size: 15.5px; margin: 0; letter-spacing: .04em; color: #f0f5fa; }
+  .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: #18212c; border: 1px solid #2b3a4c; color: #b8c7d8; }
+  .badge.ok { background: #122922; border-color: #26634d; color: #7ee2b8; }
+  .badge.warn { background: #2e2412; border-color: #7a5c1f; color: #ffd166; }
+  .badge.alert { background: #33171d; border-color: #8a3342; color: #ff99a8; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #59697a; }
+  .badge.ok .dot { background: #3dba8b; box-shadow: 0 0 6px #3dba8b; }
+  main { display: grid; grid-template-columns: 1.25fr 1.05fr 1fr; gap: 10px; padding: 10px 12px; }
+  section { background: #141a22; border: 1px solid #253140; border-radius: 8px; padding: 10px 12px; }
+  h2 { margin: 0 0 8px; font-size: 12.5px; color: #8ab4dc; font-weight: 600; letter-spacing: .02em; display: flex; justify-content: space-between; align-items: center; }
+  h2 small { color: #6e8399; font-weight: 400; font-size: 11.5px; }
+  .fpv { position: relative; background: #050709; min-height: 190px; border-radius: 6px; overflow: hidden; border: 1px solid #1f2a37; }
   .fpv img { width: 100%; height: auto; display: block; }
-  .box { position: absolute; border: 2px solid #ff4d4d; pointer-events: none; }
+  .box { position: absolute; border: 2px solid #ff4d4d; box-shadow: 0 0 8px rgba(255,77,77,.45); pointer-events: none; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  button { background: #243140; color: #e8eef5; border: 1px solid #3d5168; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
-  button:hover { background: #31445a; }
-  button.stop { background: #6d2430; border-color: #a34a56; }
-  .pad { display: grid; grid-template-columns: repeat(3, 52px); gap: 4px; justify-content: start; }
-  .meter { height: 8px; background: #0e1318; border-radius: 4px; overflow: hidden; }
-  .meter span { display: block; height: 100%; background: #3dba8b; }
-  canvas { width: 100%; height: 160px; background: #0e1318; border-radius: 4px; }
-  dl { display: grid; grid-template-columns: 88px 1fr; gap: 2px 8px; margin: 0; }
-  dt { color: #8aa0b5; }
-  dd { margin: 0; }
-  .fault { color: #ffb4b4; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  button { background: #1e2835; color: #dce6f0; border: 1px solid #34465c; border-radius: 5px; padding: 5px 9px; font-size: 12.5px; cursor: pointer; transition: background .12s, border-color .12s; }
+  button:hover { background: #2a394c; border-color: #4b6584; }
+  button kbd { font: 10.5px/1 Consolas, monospace; color: #8ea4bc; margin-left: 3px; }
+  button.active { background: #1a3d5c; border-color: #4da3ff; color: #ffffff; }
+  button.busy { border-color: #f0b429; }
+  button.stop { background: #5c1f29; border-color: #9e3d4c; color: #ffe3e7; font-weight: 600; }
+  button.stop:hover { background: #782735; }
+  button.fault-on { background: #552028; border-color: #df5466; color: #ffd6dc; }
+  .ctrl-grid { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; margin: 8px 0; }
+  .pad { display: grid; grid-template-columns: repeat(3, 48px); gap: 4px; justify-content: start; }
+  .pad button { padding: 6px 0; text-align: center; font-weight: 600; }
+  .foot-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .foot-cell { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; border-radius: 4px; background: #0e1319; border: 1px solid #222d3a; font-size: 12px; }
+  .foot-cell.on { background: #10261f; border-color: #27614c; color: #9be8c8; }
+  .foot-cell.fault { background: #362115; border-color: #b86b28; color: #ffd099; }
+  .meter { height: 7px; background: #0b0f14; border-radius: 4px; overflow: hidden; margin: 2px 0 5px; }
+  .meter span { display: block; height: 100%; background: linear-gradient(90deg, #2fa87e, #52c79d); }
+  canvas { width: 100%; background: #0b0f14; border: 1px solid #1f2936; border-radius: 5px; display: block; }
+  #map { height: 145px; }
+  #chart { height: 175px; }
+  dl { display: grid; grid-template-columns: 78px 1fr; gap: 3px 8px; margin: 0 0 8px; font-size: 12.5px; }
+  dt { color: #8298ae; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .fault { color: #ff9ca8; font-weight: 600; }
+  .subline { margin: 6px 0 0; font-size: 12px; color: #96abc0; font-variant-numeric: tabular-nums; }
+  .torques-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 10px; font-size: 11.5px; }
+  @media (max-width: 1040px) { main { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>SpiderBot 嵌入式地面站</h1>
-  <div id="link">等待遥测</div>
+  <div class="title-wrap">
+    <h1>SpiderBot 29-DOF 嵌入式地面站</h1>
+  </div>
+  <div class="badges">
+    <span id="link-badge" class="badge"><span class="dot"></span><span id="link">等待遥测</span></span>
+    <span id="ctrl-source" class="badge">控制源：—</span>
+    <span id="scale-badge" class="badge">速度比例：100%</span>
+  </div>
 </header>
 <main>
   <section>
-    <h2>FPV 图传</h2>
+    <h2>FPV 图传与视觉信标 <small>320×200 PNG 分片 / UDP</small></h2>
     <div class="fpv">
       <img id="camera" alt="FPV">
       <div id="bbox" class="box" hidden></div>
     </div>
-    <p id="beacon">信标：未锁定</p>
+    <p id="beacon" class="subline">信标：未锁定</p>
+    <p id="pose-text" class="subline">位姿：—</p>
   </section>
+
   <section>
-    <h2>形态与剧本</h2>
+    <h2>形态切换与答辩剧本 <small>支持网页点击或键盘快捷键</small></h2>
     <div class="row" id="modes"></div>
-    <div class="pad" id="pad"></div>
-    <p id="mode">形态 —</p>
+    <p id="mode" class="subline">形态 —</p>
+    <div class="ctrl-grid">
+      <div class="pad" id="pad"></div>
+      <div>
+        <div style="font-size:12px;color:#8ab4dc;margin-bottom:4px;">六足接触与容错状态</div>
+        <div class="foot-grid" id="foot-grid"></div>
+      </div>
+    </div>
+    <h2 style="margin-top:8px;">在线故障注入 <small>硬件在环容错验证</small></h2>
     <div class="row">
       <button data-fault="foot_sensor_dropout">注入单足断线</button>
       <button data-fault="depth_blackout">注入深度失效</button>
@@ -56,55 +96,84 @@
       <button data-fault="clear">清除故障</button>
     </div>
   </section>
+
   <section>
-    <h2>系统健康</h2>
+    <h2>实时示波器 <small id="chart-meta">功耗 / 速度 / 8ms 周期监控</small></h2>
+    <canvas id="chart" width="380" height="175"></canvas>
+    <h2 style="margin-top:8px;">系统健康与链路统计</h2>
     <dl id="health"></dl>
-    <h2>高程图</h2>
-    <canvas id="map" width="240" height="160"></canvas>
   </section>
+
   <section>
-    <h2>足端受力</h2>
-    <div id="forces"></div>
-  </section>
-  <section>
-    <h2>关节扭矩</h2>
-    <div id="torques"></div>
-  </section>
-  <section>
-    <h2>轮速</h2>
+    <h2>局部高程图 <small>世界系深度投影</small></h2>
+    <canvas id="map" width="260" height="145"></canvas>
+    <h2 style="margin-top:8px;">驱动轮角速度</h2>
     <dl id="wheels"></dl>
+  </section>
+
+  <section>
+    <h2>足端三维合力 <small>0–8 N 量程</small></h2>
+    <div id="forces">—</div>
+  </section>
+
+  <section>
+    <h2>腿部关节反馈扭矩 <small>24 路总线舵机 (N·m)</small></h2>
+    <div id="torques" class="torques-grid">—</div>
   </section>
 </main>
 <script>
 const MODES = [
-  ["六足", "HEXAPOD_WALK"],
-  ["轮式", "WHEEL_ROVER"],
-  ["低姿钻洞", "STEALTH_CRAWL"],
-  ["哨兵云台", "SENTRY_GIMBAL"],
-  ["招手", "WAVE_GREET"]
+  ["六足", "HEXAPOD_WALK", "H"],
+  ["轮式", "WHEEL_ROVER", "V"],
+  ["低姿钻洞", "STEALTH_CRAWL", "X"],
+  ["哨兵云台", "SENTRY_GIMBAL", "G"],
+  ["招手", "WAVE_GREET", "B"]
 ];
+const SOURCE_LABELS = {
+  IDLE: ["待机", ""],
+  GCS_UDP: ["地面站 UDP", "ok"],
+  KEYBOARD: ["Webots 键盘优先", "warn"],
+  MISSION: ["自动答辩剧本", "ok"],
+  SCRIPT: ["测试脚本驱动", "ok"],
+  WATCHDOG: ["看门狗超时归零", "alert"],
+  FAULT: ["倾斜/安全保护停机", "alert"],
+  TAKEOVER: ["手动接管", "warn"]
+};
+const modeButtons = {};
 const modes = document.getElementById("modes");
-MODES.forEach(([label, name]) => {
+MODES.forEach(([label, name, keyHint]) => {
   const button = document.createElement("button");
-  button.textContent = label;
+  button.innerHTML = `${label}<kbd>${keyHint}</kbd>`;
   button.onclick = () => post({morph: name});
+  modeButtons[name] = button;
   modes.appendChild(button);
 });
-const mission = document.createElement("button");
-mission.textContent = "自动答辩剧本";
-mission.onclick = () => post({mission: "start"});
-modes.appendChild(mission);
-const stop = document.createElement("button");
-stop.textContent = "急停";
-stop.className = "stop";
-stop.onclick = () => post({stop: true, mission: "estop"});
-modes.appendChild(stop);
+const missionBtn = document.createElement("button");
+missionBtn.innerHTML = `自动答辩剧本<kbd>K</kbd>`;
+missionBtn.onclick = () => post({mission: "start"});
+modes.appendChild(missionBtn);
+const stopBtn = document.createElement("button");
+stopBtn.innerHTML = `急停<kbd>Space</kbd>`;
+stopBtn.className = "stop";
+stopBtn.onclick = () => post({stop: true, mission: "estop"});
+modes.appendChild(stopBtn);
+
+const faultButtons = {};
 document.querySelectorAll("[data-fault]").forEach(button => {
-  button.onclick = () => post({fault: button.dataset.fault, enable: button.dataset.fault !== "clear"});
+  const f = button.dataset.fault;
+  faultButtons[f] = button;
+  button.onclick = () => {
+    const isClear = f === "clear";
+    const toggleOff = !isClear && button.classList.contains("fault-on");
+    post({fault: f, enable: isClear ? false : !toggleOff});
+  };
 });
+
 const pad = document.getElementById("pad");
 const keys = {w: 1, s: 1, a: 1, d: 1, q: 1, e: 1};
 let robotMode = "HEXAPOD_WALK";
+let localHistory = [];
+
 function driveLimits() {
   if (robotMode === "WHEEL_ROVER") return {vx: 0.75, vy: 0.2, wz: 1.5};
   if (robotMode === "STEALTH_CRAWL") return {vx: 0.10, vy: 0.04, wz: 0.25};
@@ -134,6 +203,7 @@ function velVector(name) {
     pad.appendChild(button);
   });
 });
+
 const held = new Set();
 function velFromKeys() {
   const lim = driveLimits();
@@ -146,8 +216,23 @@ function velFromKeys() {
   if (held.has("d")) wz -= lim.wz;
   return [vx, vy, wz];
 }
+const modeShortcuts = {h: "HEXAPOD_WALK", v: "WHEEL_ROVER", x: "STEALTH_CRAWL", g: "SENTRY_GIMBAL", b: "WAVE_GREET"};
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
+  if (event.key === " ") {
+    event.preventDefault();
+    held.clear();
+    post({stop: true, mission: "estop"});
+    return;
+  }
+  if (!event.repeat && modeShortcuts[key]) {
+    post({morph: modeShortcuts[key]});
+    return;
+  }
+  if (!event.repeat && key === "k") {
+    post({mission: "start"});
+    return;
+  }
   if (!keys[key] || event.repeat) return;
   held.add(key);
   post({vel: velFromKeys()});
@@ -158,23 +243,149 @@ window.addEventListener("keyup", event => {
   held.delete(key);
   post({vel: velFromKeys()});
 });
+
 function post(body) {
-  fetch("/api/command", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  fetch("/api/command", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).catch(() => {});
 }
 function bar(value, limit) {
   const width = Math.max(0, Math.min(100, Math.abs(value) / limit * 100));
-  return `<div class="meter"><span style="width:${width}%"></span></div>`;
+  return `<div class="meter"><span style="width:${width.toFixed(1)}%"></span></div>`;
 }
+
+function drawChart(series) {
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const mid = Math.floor(H * 0.52);
+
+  ctx.strokeStyle = "#1f2b38";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, mid);
+  ctx.lineTo(W, mid);
+  ctx.stroke();
+
+  if (!series || series.length < 2) {
+    ctx.fillStyle = "#5f748a";
+    ctx.font = "12px Segoe UI, sans-serif";
+    ctx.fillText("等待实时遥测曲线…", 14, 28);
+    return;
+  }
+
+  const pts = series.slice(-120);
+  const maxPower = Math.max(10, ...pts.map(p => p[1] || 0)) * 1.12;
+  const maxSpeed = 1.0;
+  const maxCycle = Math.max(12, ...pts.map(p => p[3] || 0)) * 1.1;
+
+  function plotLine(idx, yTop, yHeight, yMax, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = (i / (pts.length - 1)) * (W - 12) + 6;
+      const val = Math.max(0, Math.min(yMax, Number(p[idx] || 0)));
+      const y = yTop + yHeight - (val / yMax) * (yHeight - 14) - 4;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  plotLine(1, 4, mid - 6, maxPower, "#4cc9f0");
+  plotLine(2, 4, mid - 6, maxSpeed, "#52c79d");
+
+  const yBottomTop = mid + 4;
+  const yBottomH = H - mid - 6;
+  const y8ms = yBottomTop + yBottomH - (8.0 / maxCycle) * (yBottomH - 14) - 4;
+  const y10ms = yBottomTop + yBottomH - (10.0 / maxCycle) * (yBottomH - 14) - 4;
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = "#36506b";
+  ctx.beginPath(); ctx.moveTo(6, y8ms); ctx.lineTo(W - 6, y8ms); ctx.stroke();
+  ctx.strokeStyle = "#6e2c37";
+  ctx.beginPath(); ctx.moveTo(6, y10ms); ctx.lineTo(W - 6, y10ms); ctx.stroke();
+  ctx.setLineDash([]);
+
+  plotLine(3, yBottomTop, yBottomH, maxCycle, "#f6bd60");
+  plotLine(4, yBottomTop, yBottomH, maxCycle, "#b388eb");
+
+  const last = pts[pts.length - 1];
+  ctx.font = "11px Segoe UI, sans-serif";
+  ctx.fillStyle = "#4cc9f0";
+  ctx.fillText(`功耗 ${Number(last[1]).toFixed(1)}W`, 8, 15);
+  ctx.fillStyle = "#52c79d";
+  ctx.fillText(`速度 ${Number(last[2]).toFixed(2)}m/s`, 95, 15);
+  ctx.fillStyle = "#f6bd60";
+  ctx.fillText(`峰值周期 ${Number(last[3]).toFixed(1)}ms`, 8, mid + 15);
+  ctx.fillStyle = "#b388eb";
+  ctx.fillText(`抖动 ${Number(last[4]).toFixed(2)}ms (红线10ms)`, 118, mid + 15);
+}
+
 async function tick() {
   const response = await fetch("/api/state");
   const state = await response.json();
   if (state.mode) robotMode = state.mode;
-  document.getElementById("link").textContent = state.t == null ? "等待遥测" : `t=${state.t}s  ${state.mode || ""}`;
-  document.getElementById("mode").textContent = `形态 ${state.mode || "—"} / ${state.phase || "—"}  剧本 ${state.mission || "—"}`;
+
+  const online = Boolean(state.link_online) && state.t != null;
+  const linkBadge = document.getElementById("link-badge");
+  linkBadge.className = "badge " + (online ? "ok" : "");
+  document.getElementById("link").textContent = state.t == null
+    ? "等待遥测"
+    : `${online ? "在线" : "陈旧"} t=${Number(state.t).toFixed(1)}s`;
+
+  const srcKey = state.cmd_source || (state.t == null ? "IDLE" : "GCS_UDP");
+  const [srcLabel, srcCls] = SOURCE_LABELS[srcKey] || [srcKey, ""];
+  const srcEl = document.getElementById("ctrl-source");
+  srcEl.className = "badge " + srcCls;
+  srcEl.textContent = `控制源：${srcLabel}`;
+
+  const embedded = state.embedded || {};
+  const scale = embedded.speed_scale == null ? 1.0 : Number(embedded.speed_scale);
+  const scaleEl = document.getElementById("scale-badge");
+  scaleEl.className = "badge " + (scale < 0.5 ? "alert" : (scale < 0.99 ? "warn" : "ok"));
+  scaleEl.textContent = `速度比例：${Math.round(scale * 100)}%`;
+
+  Object.entries(modeButtons).forEach(([name, btn]) => {
+    btn.classList.toggle("active", state.mode === name);
+    btn.classList.toggle("busy", state.mode === name && Boolean(state.busy));
+  });
+  missionBtn.classList.toggle("active", Boolean(state.mission && state.mission !== "IDLE" && state.mission !== "DONE" && state.mission !== "ABORTED"));
+
+  const activeFaults = new Set(embedded.faults || []);
+  Object.entries(faultButtons).forEach(([name, btn]) => {
+    if (name !== "clear") btn.classList.toggle("fault-on", activeFaults.has(name));
+  });
+
+  const cmdVel = state.cmd_vel || [0, 0, 0];
+  document.getElementById("mode").textContent =
+    `形态 ${state.mode || "—"} (${state.phase || "—"}) · 剧本 ${state.mission || "—"} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]`;
+
   const beacon = state.beacon || {};
   document.getElementById("beacon").textContent = beacon.detected
-    ? `信标 ${beacon.color}  置信度 ${Number(beacon.confidence || 0).toFixed(2)}`
+    ? `信标：已锁定 (${beacon.color}) · 置信度 ${Number(beacon.confidence || 0).toFixed(2)}`
     : "信标：未锁定";
+
+  const pos = state.position || null;
+  const rpy = state.rpy || null;
+  const vel = state.velocity || null;
+  if (pos && rpy) {
+    const deg = rpy.map(r => (Number(r) * 180 / Math.PI).toFixed(1));
+    const spd = vel ? Math.hypot(Number(vel[0] || 0), Number(vel[1] || 0)).toFixed(3) : "0.000";
+    document.getElementById("pose-text").textContent =
+      `位置 (${pos.map(v => Number(v).toFixed(2)).join(", ")}) m · 姿态 R/P/Y (${deg.join("°, ")}°) · 实测 ${spd} m/s`;
+  }
+
+  const contacts = state.contacts || {};
+  const sensorFaults = new Set(state.sensor_fault || []);
+  const legPairs = ["FL", "FR", "ML", "MR", "RL", "RR"];
+  document.getElementById("foot-grid").innerHTML = legPairs.map(leg => {
+    const isFault = sensorFaults.has(leg) || (leg === "FR" && activeFaults.has("foot_sensor_dropout"));
+    const isOn = Boolean(contacts[leg]);
+    const cls = isFault ? "fault" : (isOn ? "on" : "");
+    const txt = isFault ? "容错锁高" : (state.contacts ? (isOn ? "着地" : "腾空") : "—");
+    return `<div class="foot-cell ${cls}"><strong>${leg}</strong><span>${txt}</span></div>`;
+  }).join("");
+
   const box = document.getElementById("bbox");
   const image = document.getElementById("camera");
   if (beacon.detected && beacon.bbox && image.clientWidth) {
@@ -187,31 +398,43 @@ async function tick() {
     box.style.width = `${w * sx}px`;
     box.style.height = `${h * sy}px`;
   } else box.hidden = true;
-  const embedded = state.embedded || {};
+
   const timing = embedded.timing || {};
   const health = [
-    ["SOC", embedded.soc == null ? "—" : `${(embedded.soc * 100).toFixed(1)}%`],
-    ["电压", embedded.voltage == null ? "—" : `${Number(embedded.voltage).toFixed(2)} V`],
-    ["功率", embedded.power_w == null ? "—" : `${Number(embedded.power_w).toFixed(2)} W`],
-    ["温度", embedded.temp_c == null ? "—" : `${Number(embedded.temp_c).toFixed(1)} °C`],
-    ["周期", timing.avg_ms == null ? "—" : `${Number(timing.avg_ms).toFixed(2)} ms`],
-    ["抖动", timing.jitter_ms == null ? "—" : `${Number(timing.jitter_ms).toFixed(2)} ms`],
-    ["CRC", String(state.link_crc_failures ?? state.crc_failures ?? 0)],
-    ["丢包", String(state.link_dropped ?? state.dropped ?? 0)],
-    ["故障", (embedded.faults || []).join(", ") || "无"]
+    ["SOC / 电压", embedded.soc == null ? "—" : `${(embedded.soc * 100).toFixed(1)}% (${Number(embedded.voltage || 0).toFixed(2)} V)`],
+    ["整机功耗", embedded.power_w == null ? "—" : `${Number(embedded.power_w).toFixed(2)} W`],
+    ["最高温度", embedded.temp_c == null ? "—" : `${Number(embedded.temp_c).toFixed(1)} °C${embedded.temp_alarm ? " [告警]" : ""}`],
+    ["控制周期", timing.avg_ms == null ? "—" : `均 ${Number(timing.avg_ms).toFixed(2)} / 峰 ${Number(timing.max_ms || 0).toFixed(2)} ms`],
+    ["抖动 / 超限", timing.jitter_ms == null ? "—" : `${Number(timing.jitter_ms).toFixed(2)} ms / ${timing.overrun_count ?? 0} 次`],
+    ["链路帧计", `RX ${state.frames ?? 0} · CRC错 ${state.link_crc_failures ?? state.crc_failures ?? 0} · 丢包 ${state.link_dropped ?? state.dropped ?? 0}`],
+    ["注入故障", (embedded.faults || []).join(", ") || "无"]
   ];
-  document.getElementById("health").innerHTML = health.map(([k, v]) => `<dt>${k}</dt><dd class="${k === "故障" && v !== "无" ? "fault" : ""}">${v}</dd>`).join("");
+  document.getElementById("health").innerHTML = health.map(([k, v]) =>
+    `<dt>${k}</dt><dd class="${k === "注入故障" && v !== "无" ? "fault" : ""}">${v}</dd>`).join("");
+
+  if (Array.isArray(state.history) && state.history.length) {
+    localHistory = state.history;
+  } else if (state.t != null) {
+    const spd = vel ? Math.hypot(Number(vel[0] || 0), Number(vel[1] || 0)) : 0;
+    localHistory.push([Number(state.t), Number(embedded.power_w || 0), spd, Number(timing.max_ms || 0), Number(timing.jitter_ms || 0)]);
+    if (localHistory.length > 150) localHistory.shift();
+  }
+  drawChart(localHistory);
+
   const forces = state.forces || {};
   document.getElementById("forces").innerHTML = Object.keys(forces).map(name => {
     const value = Math.hypot(...forces[name]);
     return `<div>${name} ${value.toFixed(2)} N ${bar(value, 8)}</div>`;
   }).join("") || "—";
+
   const torques = state.torques || {};
   document.getElementById("torques").innerHTML = Object.keys(torques).slice(0, 24).map(name =>
     `<div>${name} ${Number(torques[name]).toFixed(2)} ${bar(torques[name], 1.5)}</div>`).join("") || "—";
+
   const wheels = state.wheels || {};
   document.getElementById("wheels").innerHTML = Object.keys(wheels).map(name =>
     `<dt>${name}</dt><dd>${Number(wheels[name]).toFixed(2)} rad/s</dd>`).join("") || "<dt>—</dt><dd></dd>";
+
   const canvas = document.getElementById("map");
   const ctx = canvas.getContext("2d");
   const grid = state.elevation;
@@ -221,14 +444,14 @@ async function tick() {
     const cw = canvas.width / cols, ch = canvas.height / rows;
     grid.forEach((row, iy) => row.forEach((value, ix) => {
       const shade = value == null ? 18 : Math.max(0, Math.min(255, 80 + value * 900));
-      ctx.fillStyle = `rgb(${shade}, ${shade + 20}, ${shade + 40})`;
+      ctx.fillStyle = `rgb(${shade}, ${Math.min(255, shade + 20)}, ${Math.min(255, shade + 40)})`;
       ctx.fillRect(ix * cw, iy * ch, cw + 1, ch + 1);
     }));
   }
 }
 setInterval(() => tick().catch(() => {}), 200);
 setInterval(() => { document.getElementById("camera").src = "/api/camera.png?t=" + Date.now(); }, 200);
-tick();
+tick().catch(() => {});
 </script>
 </body>
 </html>

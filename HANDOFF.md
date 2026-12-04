@@ -1,8 +1,27 @@
-# SpiderBot RC12 开发交接
+# SpiderBot RC12 & Morph 开发交接
 
-更新时间：2026-11-17。交接对象为继续维护本仓库的开发者或编程代理。
+更新时间：2026-12-04。交接对象为继续维护本仓库的开发者或编程代理。
 
-## 1. 先明确当前状态
+## 0. 最新基线概览（29 自由度轮足五态 + 地面站 + C99 固件库）
+
+在不修改原 RC12 基线文件（`config.json`、`GAIT-PARAMETERS.json`、`protos/SpiderBot.proto`）的前提下，仓库已扩展为双层结构：
+
+1. **29 自由度轮足五态变形与综合答辩赛道**
+   - 入口：`Launch-Morph-Capstone.cmd`（Windows）或 `python tools/launch_capstone.py`（跨平台）；批处理物理验收为 `python tools/verify_morph_physics.py`。
+   - 核心模块：`config_morph.json`、`protos/SpiderBotMorph.proto`、`tools/build_morph_model.py`、`lib/morph_controller.py`、`lib/capstone_mission.py`、`lib/vision_beacon.py`。
+   - 实测：轮式窗口峰值 **0.838 m/s**，Morph 六足平地均值 **0.123 m/s**；5.2 m 综合赛道 **82.5 s** 通关（终点 `x = 5.032 m`，五态覆盖，红色信标锁定，无自碰撞）。
+2. **嵌入式通信链路与 Web 地面站**
+   - 核心模块：`lib/embedded_protocol.py`、`lib/embedded_runtime.py`、`tools/ground_station.py`、`tools/ground_station_ui.html`。
+   - 特性：`AA 55` + CRC-16/CCITT-FALSE 二进制帧、PNG 分片图传、实时功耗/速度/8 ms 周期抖动示波器、控制源仲裁提示、六足接触与 `sensor_fault` 容错指示、在线故障注入，并已修复 Windows UDP `WSAECONNRESET` 导致的未连接对端收包中断问题。
+3. **无 `malloc` ANSI C99 固件参考库与跨进程互测**
+   - 核心模块：`firmware/spider_protocol.c/.h`、`firmware/spider_watchdog.c/.h`、`firmware/spider_kinematics.c/.h`（单精度三关节正/逆运动学、六腿整机姿态 + 踝保平求解、四轮差速解算）、`firmware/freertos_tasks_template.c`，架构说明见 [docs/EMBEDDED-ARCHITECTURE.md](docs/EMBEDDED-ARCHITECTURE.md)。
+   - 验证：`python -m unittest discover -s tests -v`（**101 项单测**，含 C99 编译与跨进程字节/浮点精度互测）。
+4. **原 RC12 六足 14 场景验收基线**
+   - 一键串行验收：`python tools/run_acceptance.py`（快检 `--fast`），当前 **10/14 场景通过**（含新增修复的 `fault_foot`、`endurance`、`terrain_slope_down_5`），剩余 4 项（`auto_nav` 1.831 mm 穿透及 `slope_up_5` / `slope_down_10` / `slope_up_10`）详见 [TEST-REPORT-RC12.md](TEST-REPORT-RC12.md) 与下文历轮实验记录。
+
+---
+
+## 1. 原 RC12 初次上传状态记录（历史背景）
 
 - 仓库：<https://github.com/Slion2C/SpiderBot-RC12>，默认分支 `main`，当前为私有仓库。
 - 本文针对初次上传的代码提交 `7d603bedf71e3d4ecb438c77358ec20e508d3536`；本文自身的后续文档提交不改变该仿真代码基线。

@@ -14,8 +14,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from build_morph_model import _world, arena_geometry, load_configs
+from launch_capstone import find_webots
 
-WEBOTS = Path(r"D:\Webots\msys64\mingw64\bin\webots.exe")
+_RESOLVED_WEBOTS = find_webots(gui=False)
+WEBOTS = Path(_RESOLVED_WEBOTS) if _RESOLVED_WEBOTS else Path(r"D:\Webots\msys64\mingw64\bin\webots.exe")
 SANDBOX_SCRIPT = [
     {"t": 1.0, "mode": "WHEEL_ROVER"},
     {"t": 4.0, "vx": 0.75, "wz": 0.0},

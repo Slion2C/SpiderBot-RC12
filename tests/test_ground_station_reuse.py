@@ -1,20 +1,27 @@
 """Port-conflict behavior for the local ground station. No Webots."""
+import json
+import os
 import socket
 import subprocess
 import sys
 import time
 import unittest
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+from embedded_protocol import MSG_TELEMETRY_SUMMARY, pack_frame
 
 
-def free_port():
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.bind(("127.0.0.1", 0))
-    port = sock.getsockname()[1]
-    sock.close()
-    return port
+def free_port(kind=socket.SOCK_STREAM):
+    with socket.socket(socket.AF_INET, kind) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def free_udp_port():
+    return free_port(socket.SOCK_DGRAM)
 
 
 def port_open(port):
@@ -28,8 +35,8 @@ def port_open(port):
 class GroundStationReuseTests(unittest.TestCase):
     def test_second_http_listener_exits_cleanly(self):
         http = free_port()
-        gcs = free_port()
-        robot = free_port()
+        gcs = free_udp_port()
+        robot = free_udp_port()
         command = [
             sys.executable, str(ROOT / "tools" / "ground_station.py"),
             "--no-browser", "--host", "127.0.0.1",
@@ -54,10 +61,10 @@ class GroundStationReuseTests(unittest.TestCase):
 
     def test_udp_already_bound_is_a_clear_error(self):
         http = free_port()
-        gcs = free_port()
-        robot = free_port()
+        robot = free_udp_port()
         held = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        held.bind(("127.0.0.1", gcs))
+        held.bind(("127.0.0.1", 0))
+        gcs = held.getsockname()[1]
         try:
             result = subprocess.run(
                 [sys.executable, str(ROOT / "tools" / "ground_station.py"),
@@ -70,3 +77,83 @@ class GroundStationReuseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("already in use", result.stderr)
         self.assertIn(str(gcs), result.stderr)
+
+    def test_telemetry_history_and_hud_endpoints(self):
+        http = free_port()
+        gcs = free_udp_port()
+        robot = free_udp_port()
+        command = [
+            sys.executable, str(ROOT / "tools" / "ground_station.py"),
+            "--no-browser", "--host", "127.0.0.1",
+            "--port", str(http), "--gcs-port", str(gcs), "--robot-port", str(robot),
+        ]
+        proc = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            deadline = time.time() + 8.0
+            while time.time() < deadline and not port_open(http):
+                time.sleep(0.05)
+            self.assertTrue(port_open(http))
+
+            html = urlopen(f"http://127.0.0.1:{http}/", timeout=2).read().decode("utf-8")
+            self.assertIn('id="chart"', html)
+            self.assertIn('id="ctrl-source"', html)
+            self.assertIn('id="foot-grid"', html)
+
+            for seq, t_val, pwr in ((1, 1.0, 9.4), (2, 1.2, 12.8)):
+                telem = {
+                    "t": t_val,
+                    "mode": "WHEEL_ROVER",
+                    "cmd_source": "GCS_UDP",
+                    "velocity": [0.6, 0.0, 0.0],
+                    "contacts": {"FL": False, "FR": False, "ML": False, "MR": False, "RL": False, "RR": False},
+                    "sensor_fault": ["FR"],
+                    "embedded": {"power_w": pwr, "soc": 0.95, "timing": {"max_ms": 8.2, "jitter_ms": 0.3}},
+                }
+                tx.sendto(pack_frame(MSG_TELEMETRY_SUMMARY, seq, json.dumps(telem).encode("utf-8")), ("127.0.0.1", gcs))
+                time.sleep(0.05)
+
+            state = json.loads(urlopen(f"http://127.0.0.1:{http}/api/state", timeout=2).read().decode("utf-8"))
+            self.assertTrue(state["link_online"])
+            self.assertEqual(state["cmd_source"], "GCS_UDP")
+            self.assertEqual(state["sensor_fault"], ["FR"])
+            self.assertEqual(len(state["history"]), 2)
+            self.assertAlmostEqual(state["history"][-1][1], 12.8, places=2)
+
+            reset_telem = {"t": 0.1, "mode": "HEXAPOD_WALK", "velocity": [0.0, 0.0, 0.0], "embedded": {"power_w": 2.5, "soc": 1.0, "timing": {}}}
+            tx.sendto(pack_frame(MSG_TELEMETRY_SUMMARY, 3, json.dumps(reset_telem).encode("utf-8")), ("127.0.0.1", gcs))
+            time.sleep(0.05)
+            after_reset = json.loads(urlopen(f"http://127.0.0.1:{http}/api/state", timeout=2).read().decode("utf-8"))
+            self.assertEqual(len(after_reset["history"]), 1)
+
+            req = Request(
+                f"http://127.0.0.1:{http}/api/command",
+                data=b'{"morph":"STEALTH_CRAWL"}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            resp = json.loads(urlopen(req, timeout=2).read().decode("utf-8"))
+            self.assertTrue(resp["ok"])
+        finally:
+            tx.close()
+            if proc.poll() is None:
+                proc.kill()
+            proc.communicate(timeout=5)
+
+    def test_cross_platform_launcher_dry_run(self):
+        env = dict(os.environ, WEBOTS_BIN=str(Path(__file__).resolve()))
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "launch_capstone.py"), "--world", "capstone", "--dry-run"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        plan = json.loads(result.stdout)
+        self.assertTrue(plan["builder"].endswith("build_morph_model.py"))
+        self.assertTrue(plan["world"].endswith("capstone_morph_arena.wbt"))
+        self.assertEqual(plan["gcs_url"], "http://127.0.0.1:8765/")
+
+

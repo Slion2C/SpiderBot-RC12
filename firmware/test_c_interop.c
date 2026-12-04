@@ -10,9 +10,11 @@
      fault 11 foot_sensor_dropout on, vel 12 zeros.
 */
 
+#include "spider_kinematics.h"
 #include "spider_protocol.h"
 #include "spider_watchdog.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -218,6 +220,59 @@ static int self_test(void) {
     CHECK(timing.max_ms > 10.9 && timing.max_ms < 11.1, "cycle peak");
     CHECK(timing.jitter_ms > 7.9 && timing.jitter_ms < 8.1, "cycle jitter");
 
+    {
+        spider_kinematics_cfg_t kcfg;
+        float feet_world[SPIDER_NUM_LEGS][3];
+        float q_all[SPIDER_NUM_LEGS][SPIDER_NUM_JOINTS];
+        float ankles[SPIDER_NUM_LEGS];
+        float body_pos[3] = {0.0f, 0.0f, 0.117f};
+        float body_rpy[3] = {0.0f, 0.0f, 0.0f};
+        float bad_pt[3];
+        float q_one[3];
+        float wl = 0.0f;
+        float wr = 0.0f;
+        unsigned leg;
+
+        spider_kinematics_default(&kcfg);
+        for (leg = 0; leg < SPIDER_NUM_LEGS; leg++) {
+            float neutral_b[3];
+            float leg_pt[3];
+            float fk_pt[3];
+            CHECK(spider_leg_neutral(leg, &kcfg, neutral_b), "neutral");
+            CHECK(spider_body_to_leg(neutral_b, leg, &kcfg, leg_pt), "b2l");
+            CHECK(spider_leg_inverse(leg_pt, &kcfg, 0.0f, q_one) == SPIDER_IK_OK, "ik ok");
+            spider_leg_forward(q_one, kcfg.coxa_m, kcfg.femur_m, kcfg.tibia_m, fk_pt);
+            CHECK(fabsf(fk_pt[0] - leg_pt[0]) < 1e-5f
+                  && fabsf(fk_pt[1] - leg_pt[1]) < 1e-5f
+                  && fabsf(fk_pt[2] - leg_pt[2]) < 1e-5f, "fk-ik roundtrip");
+            feet_world[leg][0] = neutral_b[0];
+            feet_world[leg][1] = neutral_b[1];
+            feet_world[leg][2] = 0.0f;
+        }
+        CHECK(spider_pose_solve_6legs(feet_world, NULL, NULL, body_pos, body_rpy,
+                                      &kcfg, q_all, ankles) == SPIDER_IK_OK, "pose 6legs");
+
+        bad_pt[0] = 0.020f;
+        bad_pt[1] = 0.0f;
+        bad_pt[2] = -0.10f;
+        CHECK(spider_leg_inverse(bad_pt, &kcfg, 0.0f, q_one) == SPIDER_IK_HIP_EXCLUSION, "ik hip excl");
+
+        bad_pt[0] = 0.35f;
+        bad_pt[1] = 0.0f;
+        bad_pt[2] = 0.0f;
+        CHECK(spider_leg_inverse(bad_pt, &kcfg, 0.0f, q_one) == SPIDER_IK_UNREACHABLE, "ik unreachable");
+
+        bad_pt[0] = 0.05f;
+        bad_pt[1] = 0.12f;
+        bad_pt[2] = -0.08f;
+        CHECK(spider_leg_inverse(bad_pt, &kcfg, 0.0f, q_one) == SPIDER_IK_JOINT_LIMIT, "ik joint limit");
+
+        spider_wheel_differential(0.75f, 0.0f, &kcfg, &wl, &wr);
+        CHECK(fabsf(wl - 37.5f) < 1e-4f && fabsf(wr - 37.5f) < 1e-4f, "wheel straight");
+        spider_wheel_differential(2.0f, 0.0f, &kcfg, &wl, &wr);
+        CHECK(fabsf(wl - 50.0f) < 1e-4f && fabsf(wr - 50.0f) < 1e-4f, "wheel clamp");
+    }
+
     printf("SELF-TEST PASS\n");
     return 0;
 }
@@ -363,6 +418,69 @@ static int emit_samples(void) {
     return 0;
 }
 
+static int kinematics_dump(void) {
+    spider_kinematics_cfg_t kcfg;
+    float feet_world[SPIDER_NUM_LEGS][3];
+    float normals[SPIDER_NUM_LEGS][3];
+    float susp[SPIDER_NUM_LEGS] = {-0.002f, 0.001f, -0.003f, 0.0f, -0.0015f, 0.0005f};
+    float body_pos[3] = {0.014f, -0.009f, 0.112f};
+    float body_rpy[3] = {0.07f, -0.08f, 0.13f};
+    float q_all[SPIDER_NUM_LEGS][SPIDER_NUM_JOINTS];
+    float ankles[SPIDER_NUM_LEGS];
+    float fold_q[SPIDER_NUM_LEGS][SPIDER_NUM_JOINTS];
+    unsigned leg;
+    spider_ik_status_t st;
+
+    spider_kinematics_default(&kcfg);
+    for (leg = 0; leg < SPIDER_NUM_LEGS; leg++) {
+        float nb[3];
+        spider_leg_neutral(leg, &kcfg, nb);
+        printf("NEUTRAL %u %.7f %.7f %.7f\n", leg, nb[0], nb[1], nb[2]);
+        feet_world[leg][0] = nb[0] + 0.005f * (float)((int)leg - 2);
+        feet_world[leg][1] = nb[1] - 0.003f * (float)((int)leg - 3);
+        feet_world[leg][2] = 0.004f * (float)((int)(leg % 3) - 1);
+        normals[leg][0] = 0.05f;
+        normals[leg][1] = -0.04f;
+        normals[leg][2] = 0.9979479f;
+    }
+
+    st = spider_pose_solve_6legs(feet_world, normals, susp, body_pos, body_rpy,
+                                 &kcfg, q_all, ankles);
+    if (st != SPIDER_IK_OK) {
+        fprintf(stderr, "pose solve failed: %d\n", (int)st);
+        return 1;
+    }
+    for (leg = 0; leg < SPIDER_NUM_LEGS; leg++) {
+        float sole_b[3];
+        spider_foot_body(leg, q_all[leg], ankles[leg], 0.03f, susp[leg], 1, &kcfg, sole_b);
+        printf("POSE %u %.7f %.7f %.7f %.7f %.7f %.7f %.7f\n",
+               leg, q_all[leg][0], q_all[leg][1], q_all[leg][2], ankles[leg],
+               sole_b[0], sole_b[1], sole_b[2]);
+    }
+
+    spider_fold_targets(&kcfg, fold_q);
+    for (leg = 0; leg < SPIDER_NUM_LEGS; leg++) {
+        printf("FOLD %u %.7f %.7f %.7f\n",
+               leg, fold_q[leg][0], fold_q[leg][1], fold_q[leg][2]);
+    }
+
+    {
+        static const float wheel_cases[3][2] = {
+            {0.75f, 0.0f},
+            {0.35f, 1.4f},
+            {-1.20f, -2.0f}
+        };
+        unsigned i;
+        for (i = 0; i < 3u; i++) {
+            float wl = 0.0f;
+            float wr = 0.0f;
+            spider_wheel_differential(wheel_cases[i][0], wheel_cases[i][1], &kcfg, &wl, &wr);
+            printf("WHEEL %u %.7f %.7f\n", i, wl, wr);
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--self-test") == 0) {
         return self_test();
@@ -373,6 +491,9 @@ int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "--emit-samples") == 0) {
         return emit_samples();
     }
-    fprintf(stderr, "usage: test_c_interop --self-test|--decode-stdin|--emit-samples\n");
+    if (argc == 2 && strcmp(argv[1], "--kinematics-dump") == 0) {
+        return kinematics_dump();
+    }
+    fprintf(stderr, "usage: test_c_interop --self-test|--decode-stdin|--emit-samples|--kinematics-dump\n");
     return 2;
 }

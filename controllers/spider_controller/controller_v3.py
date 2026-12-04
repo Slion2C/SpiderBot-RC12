@@ -203,6 +203,9 @@ if all(f'wheel_{n}' in morph_names and f'wheel_{n}_sensor' in morph_names for n 
     try:
         host=morph_cfg['udp']['host']
         link=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+        if hasattr(socket,'SIO_UDP_CONNRESET'):
+            try:link.ioctl(socket.SIO_UDP_CONNRESET,False)
+            except OSError:pass
         link.bind((host,int(morph_cfg['udp']['robot_port'])))
         link.setblocking(False)
         gcs_addr=(host,int(morph_cfg['udp']['gcs_port']))
@@ -422,21 +425,33 @@ while robot.step(step)!=-1:
             if mission_out.get('morph') and not keys_drive:morph.request(mission_out['morph'],last_gate)
         si_vx=si_vy=si_wz=0.
         sourced=False
+        cmd_source='IDLE'
         if fault:
             sourced=True
+            cmd_source='FAULT'
         elif keys_drive and morph.mode=='WHEEL_ROVER':
             si_vx=float(command[0])*float(morph.morph['wheel_cruise'])
             si_wz=float(command[1])*float(morph.morph['wheel_yaw_rate'])
             sourced=True
-        elif script and not keys_drive:
+            cmd_source='KEYBOARD'
+        elif keys_drive:
+            cmd_source='KEYBOARD'
+        elif script:
             si_vx,si_wz=script_vx,script_wz
             sourced=True
-        elif mission_out and mission_out.get('active') and not keys_drive:
+            cmd_source='SCRIPT'
+        elif mission_out and mission_out.get('active'):
             si_vx,si_wz=float(mission_out['vx']),float(mission_out['wz'])
             sourced=True
-        elif link_si is not None and not runtime.watchdog_expired(now) and not manual_takeover and not keys_drive:
+            cmd_source='MISSION'
+        elif link_si is not None and not runtime.watchdog_expired(now) and not manual_takeover:
             si_vx,si_vy,si_wz=float(link_si[0]),float(link_si[1]),float(link_si[2])
             sourced=True
+            cmd_source='GCS_UDP'
+        elif link_si is not None and runtime.watchdog_expired(now):
+            cmd_source='WATCHDOG'
+        elif manual_takeover:
+            cmd_source='TAKEOVER'
         morph.update(dt,si_vx,si_wz,last_gate)
         if morph_active:
             profile='wheel' if morph.mode=='WHEEL_ROVER' else 'walk'
@@ -627,8 +642,12 @@ while robot.step(step)!=-1:
         try:
             if now>=next_telem:
                 telem={'t':round(now,3),'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
-                       'mission':mission.phase,'position':[round(v,3) for v in state.position],
+                       'mission':mission.phase,'cmd_source':cmd_source,
+                       'cmd_vel':[round(float(drive_command[0]),3),round(float(drive_command[1]),3),round(float(drive_command[2]),3)],
+                       'position':[round(v,3) for v in state.position],
                        'rpy':[round(v,3) for v in rpy],'velocity':[round(v,3) for v in state.velocity],
+                       'contacts':{k:bool(state.contacts[k]) for k in LEGS},
+                       'sensor_fault':sorted(loco.sensor_fault),
                        'beacon':beacon,'wheels':{k:round(v,3) for k,v in morph.wheel_omega.items()},
                        'forces':{k:[round(x,2) for x in forces[k]] for k in LEGS},
                        'torques':{k:round(motors[k].getTorqueFeedback(),3) for k in motors},

@@ -16,9 +16,12 @@ K 启动或中止自动赛道。地面站按钮发送同一组形态名，`自�
 
 ## 一键启动
 
-`Launch-Morph-Capstone.cmd` 重建 Morph 模型、打开地面站，并启动 `worlds/capstone_morph_arena.wbt`。`WEBOTS_HOME` 可覆盖默认 `D:\Webots`。8765 已在监听时只打开浏览器，不再启动第二个地面站。
+- Windows 双击：`Launch-Morph-Capstone.cmd`
+- 跨平台（Windows / Linux / macOS）：`python tools/launch_capstone.py`（可选 `--world capstone|sandbox|demo|terrain`、`--no-gcs`、`--dry-run`）
 
-地面站：<http://127.0.0.1:8765>（机器人 UDP 47801，地面站 UDP 47800）。重复运行时若 HTTP 已存活则退出码 0；UDP 端口被占用时在标准错误打印占用信息并退出码 1。
+启动器自动重建 Morph 模型、按需启动地面站，并打开 `worlds/capstone_morph_arena.wbt`（可用 `WEBOTS_HOME` 或 `WEBOTS_BIN` 指定安装位置）。8765 已在监听时只打开浏览器，不再启动第二个地面站。
+
+地面站：<http://127.0.0.1:8765>（机器人 UDP 47801，地面站 UDP 47800），提供实时 FPV 图传与信标框、功耗/速度/8 ms 周期抖动双通道示波器、控制源仲裁徽章（地面站 UDP / 键盘优先 / 自动剧本 / 看门狗超时）、六足接触与 `sensor_fault` 容错指示及在线故障注入。重复运行时若 HTTP 已存活则退出码 0；UDP 端口被占用时打印占用信息并退出码 1。
 
 ## 档位 2 实测
 
@@ -30,16 +33,16 @@ K 启动或中止自动赛道。地面站按钮发送同一组形态名，`自�
 | 轮式 / 赛道最大倾角 | 12.59° / 10.18° |
 | RC12 平地 | 75.2 mm/s，与 `92869bb` 一致 |
 
-证据在 `results/morph-verify-20261127-230228`、`results/morph-verify-20261127-230322` 和 `results/acceptance-speed-recheck`。单元测试 98 项，含原有 93 项、C99 互测和地面站端口复用。
+证据在 `results/morph-verify-20261127-230228`、`results/morph-verify-20261127-230322` 和 `results/acceptance-speed-recheck`。单元测试 101 项，覆盖控制器安全判据、Morph 状态机、C99 协议与运动学跨进程互测、地面站遥测历史与端口保护。
 
 ## 固件与架构
 
-- [firmware/](firmware/)：与 [lib/embedded_protocol.py](lib/embedded_protocol.py) 字节一致的 ANSI C99 协议、看门狗和 8 ms 周期统计。无 `malloc`。`firmware/freertos_tasks_template.c` 可在没有 RTOS 头文件时审阅编译。
+- [firmware/](firmware/)：无 `malloc` 的 ANSI C99 参考固件，含与 [lib/embedded_protocol.py](lib/embedded_protocol.py) 字节一致的二进制协议、看门狗/8 ms 周期统计，以及与 Python 误差 $< 10^{-5}$ 的单精度 29 自由度正/逆运动学与差速轮解算（`spider_kinematics.c`）。`firmware/freertos_tasks_template.c` 串联了 125 Hz 控制步进并在无 RTOS 头文件时可独立编译审阅。
 - [docs/EMBEDDED-ARCHITECTURE.md](docs/EMBEDDED-ARCHITECTURE.md)：STM32H743 + ESP32-S3 映射、任务预算、总线带宽、降级状态机、选型与问答。
 
 ```powershell
-D:\Webots\msys64\mingw64\bin\gcc.exe -std=c99 -O2 -Wall -Wextra -Werror firmware\spider_protocol.c firmware\spider_watchdog.c firmware\test_c_interop.c -o firmware\test_c_interop.exe
-.\firmware\test_c_interop.exe --self-test
+D:\Webots\msys64\mingw64\bin\gcc.exe -std=c99 -O2 -Wall -Wextra -Werror firmware\spider_protocol.c firmware\spider_watchdog.c firmware\spider_kinematics.c firmware\test_c_interop.c -lm -o firmware\build\test_c_interop.exe
+.\firmware\build\test_c_interop.exe --self-test
 python -m unittest discover -s tests -v
 ```
 

@@ -13,11 +13,11 @@ endif
 
 all: $(BUILD)/test_c_interop.exe
 
-$(BUILD)/test_c_interop.exe: spider_protocol.c spider_watchdog.c test_c_interop.c spider_protocol.h spider_watchdog.h
+$(BUILD)/test_c_interop.exe: spider_protocol.c spider_watchdog.c spider_kinematics.c test_c_interop.c spider_protocol.h spider_watchdog.h spider_kinematics.h
 	$(MKDIR)
-	$(CC) $(CFLAGS) spider_protocol.c spider_watchdog.c test_c_interop.c -o $@
+	$(CC) $(CFLAGS) spider_protocol.c spider_watchdog.c spider_kinematics.c test_c_interop.c -lm -o $@
 
-$(BUILD)/freertos_tasks_template.o: freertos_tasks_template.c spider_protocol.h spider_watchdog.h
+$(BUILD)/freertos_tasks_template.o: freertos_tasks_template.c spider_protocol.h spider_watchdog.h spider_kinematics.h
 	$(MKDIR)
 	$(CC) $(CFLAGS) -c freertos_tasks_template.c -o $@
 

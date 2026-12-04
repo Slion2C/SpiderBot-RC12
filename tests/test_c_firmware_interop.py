@@ -1,4 +1,5 @@
 """Compile the C99 firmware reference and check it against embedded_protocol.py."""
+import json
 import os
 import shutil
 import struct
@@ -10,11 +11,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 
+from body_controller import BodyController
 from embedded_protocol import (
     MSG_COMMAND_VEL, MSG_FAULT_INJECT, MSG_HEARTBEAT, MSG_MISSION_CTRL, MSG_MORPH_REQ,
     FrameDecoder, decode_fault, decode_mission, decode_morph, decode_velocity,
     pack_fault, pack_frame, pack_heartbeat, pack_mission, pack_morph, pack_velocity,
 )
+from frames import foot_body
+from kinematics import LEGS, neutral
+from morph_controller import MorphController
 
 
 def find_gcc():
@@ -126,10 +131,11 @@ class CFirmwareInteropTests(unittest.TestCase):
         sources = [
             ROOT / "firmware" / "spider_protocol.c",
             ROOT / "firmware" / "spider_watchdog.c",
+            ROOT / "firmware" / "spider_kinematics.c",
             ROOT / "firmware" / "test_c_interop.c",
         ]
         compile_exe = subprocess.run(
-            [gcc, "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror", *[str(path) for path in sources], "-o", str(cls.exe)],
+            [gcc, "-std=c99", "-O2", "-Wall", "-Wextra", "-Werror", *[str(path) for path in sources], "-o", str(cls.exe), "-lm"],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -207,3 +213,69 @@ class CFirmwareInteropTests(unittest.TestCase):
         self.assertGreaterEqual(python_decoder.frames, 15)
         heartbeat = [payload for msg, _seq, payload in c_frames if msg == MSG_HEARTBEAT]
         self.assertEqual(struct.unpack("<I", heartbeat[-1][:4])[0], 42)
+
+    def test_kinematics_matches_python_solver(self):
+        cfg = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+        morph_cfg = json.loads((ROOT / "config_morph.json").read_text(encoding="utf-8"))
+        dumped = self.run_c(["--kinematics-dump"])
+        self.assertEqual(dumped.returncode, 0, dumped.stderr.decode("utf-8", "replace"))
+        neutrals = {}
+        poses = {}
+        folds = {}
+        wheels = {}
+        for line in dumped.stdout.decode("ascii").splitlines():
+            parts = line.split()
+            if not parts:
+                continue
+            tag = parts[0]
+            idx = int(parts[1])
+            vals = [float(x) for x in parts[2:]]
+            if tag == "NEUTRAL":
+                neutrals[idx] = vals
+            elif tag == "POSE":
+                poses[idx] = vals
+            elif tag == "FOLD":
+                folds[idx] = vals
+            elif tag == "WHEEL":
+                wheels[idx] = vals
+
+        feet = {}
+        normals = {}
+        susp_list = [-0.002, 0.001, -0.003, 0.0, -0.0015, 0.0005]
+        susp = {}
+        for idx, leg in enumerate(LEGS):
+            py_nb = neutral(leg, cfg)
+            for c_val, py_val in zip(neutrals[idx], py_nb):
+                self.assertAlmostEqual(c_val, py_val, places=5)
+            feet[leg] = [
+                py_nb[0] + 0.005 * (idx - 2),
+                py_nb[1] - 0.003 * (idx - 3),
+                0.004 * ((idx % 3) - 1),
+            ]
+            normals[leg] = [0.05, -0.04, 0.9979479]
+            susp[leg] = susp_list[idx]
+
+        bc = BodyController(cfg)
+        bc.position = [0.014, -0.009, 0.112]
+        bc.rpy = [0.07, -0.08, 0.13]
+        py_q, py_ankles = bc.solve(feet, normals, susp)
+        for idx, leg in enumerate(LEGS):
+            c_q0, c_q1, c_q2, c_qa, c_sx, c_sy, c_sz = poses[idx]
+            for c_val, py_val in zip((c_q0, c_q1, c_q2), py_q[leg]):
+                self.assertAlmostEqual(c_val, py_val, places=5)
+            self.assertAlmostEqual(c_qa, py_ankles[leg], places=5)
+            py_sole = foot_body(leg, py_q[leg], py_ankles[leg], 0.03, susp[leg], cfg, True)
+            for c_val, py_val in zip((c_sx, c_sy, c_sz), py_sole):
+                self.assertAlmostEqual(c_val, py_val, places=5)
+
+        mc = MorphController(cfg, morph_cfg)
+        py_fold = mc.fold_joint_targets()
+        for idx, leg in enumerate(LEGS):
+            for c_val, py_val in zip(folds[idx], py_fold[leg]):
+                self.assertAlmostEqual(c_val, py_val, places=5)
+
+        for idx, (vx, wz) in enumerate(((0.75, 0.0), (0.35, 1.4), (-1.20, -2.0))):
+            py_wl, py_wr = mc.differential(vx, wz)
+            self.assertAlmostEqual(wheels[idx][0], py_wl, places=4)
+            self.assertAlmostEqual(wheels[idx][1], py_wr, places=4)
+
