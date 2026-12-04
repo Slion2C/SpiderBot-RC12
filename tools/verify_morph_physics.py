@@ -23,6 +23,7 @@ SANDBOX_SCRIPT = [
     {"t": 4.0, "vx": 0.75, "wz": 0.0},
     {"t": 8.0, "vx": 0.0, "wz": 0.0},
     {"t": 9.0, "vx": 0.0, "wz": 0.5},
+    {"t": 10.7, "vx": 0.0, "wz": 0.0},
     {"t": 11.0, "mode": "HEXAPOD_WALK", "vx": 0.0, "wz": 0.0},
     # Jack is finished by ~12.2 s. 0.12 m/s is the stable hex cruise: 0.14 m/s
     # reaches the window, then drops a stance foot and the mean falls back.
@@ -44,25 +45,29 @@ def _port():
 
 def _run(world, scenario_dir, name, timeout, render):
     scenario_dir.mkdir(parents=True, exist_ok=True)
-    command = [str(WEBOTS), "--minimize", "--batch", "--mode=fast", "--stdout", "--stderr", f"--port={_port()}", str(world)]
-    if not render:
-        command.insert(1, "--no-rendering")
-    log_path = scenario_dir / f"{name}.log"
-    print(f"Running {name}", flush=True)
-    child = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    try:
-        output, _err = child.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"], capture_output=True)
-        log_path.write_bytes(b"timeout\n")
-        return {"scenario": name, "passed": False, "error": "timeout"}
-    log_path.write_bytes(output or b"")
-    text = (output or b"").decode("utf-8", errors="replace")
-    result_path = scenario_dir / f"{name}.json"
-    result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {
-        "scenario": name, "passed": False, "error": "No supervisor result",
-    }
-    result["log_tail"] = text[-1500:]
+    result = {"scenario": name, "passed": False, "error": "No supervisor result"}
+    for _attempt in range(2):
+        command = [str(WEBOTS), "--minimize", "--batch", "--mode=fast", "--stdout", "--stderr", f"--port={_port()}", str(world)]
+        if not render:
+            command.insert(1, "--no-rendering")
+        log_path = scenario_dir / f"{name}.log"
+        print(f"Running {name}", flush=True)
+        child = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            output, _err = child.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            subprocess.run(["taskkill", "/PID", str(child.pid), "/T", "/F"], capture_output=True)
+            log_path.write_bytes(b"timeout\n")
+            return {"scenario": name, "passed": False, "error": "timeout"}
+        log_path.write_bytes(output or b"")
+        text = (output or b"").decode("utf-8", errors="replace")
+        result_path = scenario_dir / f"{name}.json"
+        result = json.loads(result_path.read_text(encoding="utf-8")) if result_path.exists() else {
+            "scenario": name, "passed": False, "error": "No supervisor result",
+        }
+        result["log_tail"] = text[-1500:]
+        if result.get("error") != "No supervisor result":
+            break
     return result
 
 

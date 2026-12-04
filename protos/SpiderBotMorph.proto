@@ -88,10 +88,15 @@ PROTO SpiderBotMorph [
       ]
       endPoint Solid { translation 0.062 0.05 -0.036 name "wheel_FL_link" contactMaterial "wheel"
         children [
-          Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 20 } }
-          Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 16 } }
+          Pose { rotation 1 0 0 1.57079632679 children [
+            Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
+            Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 24 } }
+            Shape { appearance PBRAppearance { baseColor .28 .32 .36 roughness 0.7 metalness 0.2 } geometry Box { size 0.034 0.003 0.0155 } }
+          ] }
         ]
-        boundingObject Cylinder { radius 0.02 height 0.014 }
+        boundingObject Pose { rotation 1 0 0 1.57079632679 children [
+          Cylinder { radius 0.02 height 0.014 }
+        ] }
         physics Physics { density -1 mass %<= fields.massScale.value * 0.04 >% }
       }
     }
@@ -104,10 +109,15 @@ PROTO SpiderBotMorph [
       ]
       endPoint Solid { translation 0.062 -0.05 -0.036 name "wheel_FR_link" contactMaterial "wheel"
         children [
-          Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 20 } }
-          Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 16 } }
+          Pose { rotation 1 0 0 1.57079632679 children [
+            Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
+            Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 24 } }
+            Shape { appearance PBRAppearance { baseColor .28 .32 .36 roughness 0.7 metalness 0.2 } geometry Box { size 0.034 0.003 0.0155 } }
+          ] }
         ]
-        boundingObject Cylinder { radius 0.02 height 0.014 }
+        boundingObject Pose { rotation 1 0 0 1.57079632679 children [
+          Cylinder { radius 0.02 height 0.014 }
+        ] }
         physics Physics { density -1 mass %<= fields.massScale.value * 0.04 >% }
       }
     }
@@ -120,10 +130,15 @@ PROTO SpiderBotMorph [
       ]
       endPoint Solid { translation -0.062 0.05 -0.036 name "wheel_RL_link" contactMaterial "wheel"
         children [
-          Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 20 } }
-          Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 16 } }
+          Pose { rotation 1 0 0 1.57079632679 children [
+            Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
+            Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 24 } }
+            Shape { appearance PBRAppearance { baseColor .28 .32 .36 roughness 0.7 metalness 0.2 } geometry Box { size 0.034 0.003 0.0155 } }
+          ] }
         ]
-        boundingObject Cylinder { radius 0.02 height 0.014 }
+        boundingObject Pose { rotation 1 0 0 1.57079632679 children [
+          Cylinder { radius 0.02 height 0.014 }
+        ] }
         physics Physics { density -1 mass %<= fields.massScale.value * 0.04 >% }
       }
     }
@@ -136,10 +151,15 @@ PROTO SpiderBotMorph [
       ]
       endPoint Solid { translation -0.062 -0.05 -0.036 name "wheel_RR_link" contactMaterial "wheel"
         children [
-          Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 20 } }
-          Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 16 } }
+          Pose { rotation 1 0 0 1.57079632679 children [
+            Shape { appearance PBRAppearance { baseColor .12 .13 .14 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
+            Shape { appearance PBRAppearance { baseColor .75 .62 .22 roughness 0.7 metalness 0.2 } geometry Cylinder { radius 0.009000000000000001 height 0.015 subdivision 24 } }
+            Shape { appearance PBRAppearance { baseColor .28 .32 .36 roughness 0.7 metalness 0.2 } geometry Box { size 0.034 0.003 0.0155 } }
+          ] }
         ]
-        boundingObject Cylinder { radius 0.02 height 0.014 }
+        boundingObject Pose { rotation 1 0 0 1.57079632679 children [
+          Cylinder { radius 0.02 height 0.014 }
+        ] }
         physics Physics { density -1 mass %<= fields.massScale.value * 0.04 >% }
       }
     }

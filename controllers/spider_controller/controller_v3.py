@@ -497,15 +497,16 @@ while robot.step(step)!=-1:
             cmd_source='TAKEOVER'
         morph.update(dt,si_vx,si_wz,last_gate)
         if morph_active:
-            profile='wheel' if morph.mode=='WHEEL_ROVER' else 'walk'
+            profile='wheel' if (morph.mode=='WHEEL_ROVER' and morph.phase not in ('JACKING_UP','SETTLING')) else 'walk'
             if profile!=leg_motor_profile:
-                _apply_leg_motors(morph.mode,morph_cfg,cfg,motors)
+                _apply_leg_motors('WHEEL_ROVER' if profile=='wheel' else 'HEXAPOD_WALK',morph_cfg,cfg,motors)
                 leg_motor_profile=profile
         if morph.reanchor_pending:
             estimator.reanchor_from_feet(rpy,q,qa,qr,suspension)
             loco.adopt_measured_feet(state.feet)
         loco.body.height_override=morph.height_override
-        loco.body.vertical_rate=0.16 if morph.height_override is not None else None
+        loco.body.vertical_rate=(0.075 if morph.phase in ('CRAWL_ENTER','CRAWL_EXIT')
+                                 else (0.16 if morph.height_override is not None else None))
         loco.body.rpy_offset=morph.rpy_offset
         loco.body.xy_offset=morph.xy_offset
         if morph.mode=='STEALTH_CRAWL' or morph.phase=='CRAWL_ENTER':
@@ -561,6 +562,10 @@ while robot.step(step)!=-1:
                 applied=actuator.send(dt,targets,ankle_targets)
                 loco_held=True
             else:
+                if morph_active and morph.busy and morph.joint_override is None and not morph.fr_override and not loco.swings:
+                    for leg in LEGS:
+                        loco.feet[leg][2]=loco.stance_heights[leg]
+                        loco.force_bias[leg]=0.
                 targets,ankle_targets=loco.update(now,dt,drive_command,state,suspension,wall_contact,loads)
                 # The update re-holds when the jack is still airborne. Leaving
                 # that HOLD in place turns into a probe descent once morph goes idle.

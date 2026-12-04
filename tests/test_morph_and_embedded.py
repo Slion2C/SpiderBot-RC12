@@ -355,7 +355,9 @@ class VisionAndMissionTests(unittest.TestCase):
 
     def test_model_names(self):
         cfg, morph = load_configs()
-        self.assertIn("wheel_FL", _wheel("FL", morph["wheel_axis"][0], morph))
+        wheel_fl = _wheel("FL", morph["wheel_axis"][0], morph)
+        self.assertIn("wheel_FL", wheel_fl)
+        self.assertEqual(wheel_fl.count("Pose { rotation 1 0 0 1.57079632679"), 2)
         self.assertIn("mast_pitch", _mast(cfg, morph))
         self.assertIn("maxVelocity 3.0", _mast(cfg, morph))
         self.assertIn('contactMaterial "wheel"', _wheel("FR", morph["wheel_axis"][1], morph))

@@ -23,6 +23,8 @@ def _wheel(name, anchor, morph):
     x, y, z = anchor
     radius = morph["wheel_radius"]
     width = morph["wheel_width"]
+    # Webots R2025a Cylinder symmetry axis is +Z; rotate 90 deg about +X so the
+    # tire and collision cylinder align with the HingeJoint +Y axle (0 1 0).
     return f'''
     HingeJoint {{
       jointParameters HingeJointParameters {{ axis 0 1 0 anchor {x} {y} {z} dampingConstant 0.0002 }}
@@ -33,10 +35,15 @@ def _wheel(name, anchor, morph):
       ]
       endPoint Solid {{ translation {x} {y} {z} name "wheel_{name}_link" contactMaterial "wheel"
         children [
-          Shape {{ appearance {appearance(".12 .13 .14")} geometry Cylinder {{ radius {radius} height {width} subdivision 20 }} }}
-          Shape {{ appearance {appearance(".75 .62 .22")} geometry Cylinder {{ radius {radius * 0.45} height {width + 0.001} subdivision 16 }} }}
+          Pose {{ rotation 1 0 0 1.57079632679 children [
+            Shape {{ appearance {appearance(".12 .13 .14")} geometry Cylinder {{ radius {radius} height {width} subdivision 32 }} }}
+            Shape {{ appearance {appearance(".75 .62 .22")} geometry Cylinder {{ radius {radius * 0.45} height {width + 0.001} subdivision 24 }} }}
+            Shape {{ appearance {appearance(".28 .32 .36")} geometry Box {{ size {radius * 1.7} 0.003 {width + 0.0015} }} }}
+          ] }}
         ]
-        boundingObject Cylinder {{ radius {radius} height {width} }}
+        boundingObject Pose {{ rotation 1 0 0 1.57079632679 children [
+          Cylinder {{ radius {radius} height {width} }}
+        ] }}
         physics {physics(0.04)}
       }}
     }}'''

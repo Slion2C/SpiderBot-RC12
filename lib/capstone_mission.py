@@ -34,21 +34,22 @@ class CapstoneMission:
         x = float(x)
         beacon_detected = bool(beacon_detected)
         if self.phase == "S1_WHEEL_SPRINT":
-            # Arch mouth is x=2.00. 22 rad/s^2 stops 0.75 m/s in about 0.64 m,
-            # so the switch is at 1.20 m rather than 1.50 m.
-            if x >= 1.20 and morph_mode == "WHEEL_ROVER" and not morph_busy:
+            # Robot spawns at world x=0.35 (odometry x=0). Arch mouth is world x=2.00
+            # (odometry x=1.65); 22 rad/s^2 stops 0.75 m/s in ~0.64 m, so braking at
+            # odometry x=0.80 stops cleanly at world x~1.79 m in front of the arch.
+            if x >= 0.80 and morph_mode == "WHEEL_ROVER" and not morph_busy:
                 self.phase = "S2_TUNNEL_PASS"
             else:
                 return self._drive("WHEEL_ROVER", morph_mode, morph_busy, 0.75, 0.0)
         if self.phase == "S2_TUNNEL_PASS":
-            # Arch ends at x=2.80. Exit at 3.10, before a front foot can reach
-            # the step face at x=3.54. Crawl has no depth map while the mast is folded.
-            if x >= 3.10 and morph_mode == "STEALTH_CRAWL" and not morph_busy:
+            # Arch ends at world x=2.80 (odometry x=2.45). Exit crawl at odometry x=2.65
+            # (world x~3.00), clear of the arch and 54 cm ahead of the step face at x=3.54.
+            if x >= 2.65 and morph_mode == "STEALTH_CRAWL" and not morph_busy:
                 self.phase = "S3_TERRAIN_CLIMB"
             else:
                 return self._drive("STEALTH_CRAWL", morph_mode, morph_busy, 0.10, 0.0)
         if self.phase == "S3_TERRAIN_CLIMB":
-            if x >= 5.15 and morph_mode == "HEXAPOD_WALK" and not morph_busy:
+            if x >= 4.78 and morph_mode == "HEXAPOD_WALK" and not morph_busy:
                 self.phase = "S4_SENTRY_SEARCH"
             else:
                 out = self._drive("HEXAPOD_WALK", morph_mode, morph_busy, 0.06, 0.0)
