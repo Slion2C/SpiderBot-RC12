@@ -512,3 +512,13 @@ python tools/run_rc12_suite.py flat terrain actions robustness --output results/
 - 失败尝试记录（勿重复）：轮距 0.16 / 轮 y±0.08（即使轮质量轻到 5 g）→ 六足/地形退化，capstone 分别卡在 x=3.12（probe_collision RL）、x=5.27（probe_collision FL）、x=3.61（workspace: Foot target is unreachable）；加“足端目标按可达环夹紧”能推到 x=4.12，但随后出现台阶上 RL 脚/踝 self-collision（接触点 z≈0.046）与探地横向力（−1.19 N）触发 probe_collision。结论：不要动轮 y 与轮质量。
 - 现场演示：`--world capstone` 按 K 跑五态（75.6 s）→ 按 L 在哨兵位补网；另开 `--world hunt` 按 L 看蛇形追猎（4.6 s 捕获）。
 - 现场交互复测（2026-12-15 04:0x，launcher + GCS 8766 + Webots GUI，实车窗口）：`--world capstone` 按 K 到 DONE t=74.9 s（odom 5.295，停在红毯哨兵位）；按 L 补网：CHASE→CAPTURE 78.35 s（range 0.539）→DONE 79.58 s；手动 H→前行 0.06 m/s×2.6 s→V 正常。`--world hunt` 按 L：0.9 m/s 蛇形靶，CHASE 10.09→CAPTURE 14.62 s（range 1.14，机器人跟到 (4.28,-0.22) 变向追）→DONE 15.86 s。截图在 `D:\robot\pptx_rebuild\full_run_shots`。
+
+## 答辩 PPT（D:\robot\pptx_rebuild，2026-12-15 重构）
+
+- 主文件 `SpiderBot答辩-现场演示版.pptx`：33 页 = 主线 18 页 + 附录 15 页（备用）。
+  - 主线：1 封面 → 2 汇报路线 → 3 主张 → 4 背景 → 5 指标 → **6 现场演示（80.6 s 录像，内嵌 mp4）** → **7 录像导览（8 帧分镜）** → 8 架构 → 9 感知 → 10 步态 → 11 五态 → 12 全赛道 → 13 巡猎 → 14 足端与外观 → 15 困难 → 16 验收 → 17 嵌入式 → 18 总结。
+  - 附录（19–33）：现场演示（可选）· 演示预案 · 逆解 · 云台 · 坡面 · 提速 · 自适应步态 · 深度图 · 落脚点 · 五道检查 · 传感器故障 · 轮式里程计 · CAN/WiFi · 地面站 · 验收全表。
+- 内嵌视频：`D:\robot\demo-video\out\spiderbot-showcase-45deg-silent.mp4`（80.64 s / 1920×1080 / 25 fps / 无声版；海报帧与导览 8 帧取自同片，位于 `vidframes/` 与 `assets2/still_*.jpg`）。无头验收数字与视频结尾卡一致：75.6 s / 5.44 m / 2.96°；巡猎 4.6 s / 1.39 m/s / 末距 1.12 m。
+- 生成管线：`新外观前备份` → `update_deck2.py`（换图/数字/巡猎页）→ 把产物复制为 `SpiderBot答辩-现场演示版-重排前.pptx` → `restructure_v2.py`（重排 + 2 个新页 + 内嵌视频 + 页码/交叉引用/页眉徽标修正）。改内容后按此顺序重跑；`audit_v2.py` 仅剩 8 条既有提示（封面 ×××、p21 标签覆盖）。
+- 顺带修正的旧口径：p12 表 S2 出口 2.85 m、S3→S4 改为“前向测距 ≤ 0.57 m 且检出信标”；p17/p18 等备注里的 56.2 s / 2.89° / 102 项 / 13 个文件 / 第 13、15 页引用 → 现口径；演示 URL 改 8766（8765 被占自动回退）；预案页兜底改为“直接播第 6 页录像”。
+- 备用：`SpiderBot答辩-现场演示版-重排前.pptx`（31 页旧结构）、`SpiderBot答辩-现场演示版-新外观前备份.pptx`（更早基线）。临时校验文件在 `_deck_check/`（含 PDF 与预览 PNG）。
