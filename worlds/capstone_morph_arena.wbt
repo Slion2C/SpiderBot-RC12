@@ -7,7 +7,7 @@ WorldInfo { title "SpiderBot Morph Capstone Arena" basicTimeStep 8
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
     ContactProperties { material1 "foot" material2 "floor" coulombFriction [ 1.05 ]
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
-    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 0.65 ]
+    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 0.65 0.18 ]
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
     ContactProperties { material1 "robot" material2 "wheel" coulombFriction [ 0.05 ] bounce 0
       bumpSound "" rollSound "" slideSound "" }

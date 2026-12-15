@@ -253,7 +253,7 @@ WorldInfo {{ title "{title}" basicTimeStep {cfg["time_step_ms"]}
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }}
     ContactProperties {{ material1 "foot" material2 "floor" coulombFriction [ {foot_friction} ]
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }}
-    ContactProperties {{ material1 "wheel" material2 "floor" coulombFriction [ 0.65 ]
+    ContactProperties {{ material1 "wheel" material2 "floor" coulombFriction [ 0.65 0.18 ]
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }}
     ContactProperties {{ material1 "robot" material2 "wheel" coulombFriction [ 0.05 ] bounce 0
       bumpSound "" rollSound "" slideSound "" }}
@@ -348,7 +348,7 @@ def write_worlds(cfg, runs=None):
     arena_info = {"scenario": "interactive", "morph": True, "uneven": True, "initial_translation": [0.35, 0.0, z]}
     sandbox_info = {"scenario": "interactive", "morph": True, "initial_translation": [0.0, 0.0, z]}
     hunt_info = {"scenario": "interactive", "morph": True, "initial_translation": [0.35, 0.0, z],
-                 "target": {"path": [[2.6, 0.0], [7.2, 0.0]], "speed": 0.9}}
+                 "target": {"path": [[2.6, 0.0], [3.2, 0.0], [3.6, 0.35], [4.0, 0.60], [4.4, 0.35], [4.8, 0.0], [5.2, -0.35], [5.6, -0.60], [6.0, -0.35], [6.4, 0.0]], "speed": 0.9}}
     nest_info = dict(hunt_info)
     if runs:
         arena_info.update(runs.get("arena", {}))
@@ -389,6 +389,8 @@ if __name__ == "__main__":
     print(f"Wrote {proto}")
     for path in worlds:
         print(f"Wrote {path}")
+
+
 
 
 

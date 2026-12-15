@@ -101,13 +101,13 @@ PROTO SpiderBotMorph [
     }
       
     HingeJoint {
-      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.062 0.05 -0.036 dampingConstant 0.0002 }
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.03 0.05 -0.036 dampingConstant 0.0002 }
       device [
         RotationalMotor { name "wheel_FL" maxTorque 0.9 maxVelocity 80.0
           acceleration 22.0 controlPID 8 0 0 sound "" }
         PositionSensor { name "wheel_FL_sensor" }
       ]
-      endPoint Solid { translation 0.062 0.05 -0.036 name "wheel_FL_link" contactMaterial "wheel"
+      endPoint Solid { translation 0.03 0.05 -0.036 name "wheel_FL_link" contactMaterial "wheel"
         children [
           Pose { rotation 1 0 0 1.57079632679 children [
             Shape { appearance PBRAppearance { baseColor .02 .022 .025 roughness 0.85 metalness 0.05 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
@@ -127,13 +127,13 @@ PROTO SpiderBotMorph [
       }
     }
     HingeJoint {
-      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.062 -0.05 -0.036 dampingConstant 0.0002 }
+      jointParameters HingeJointParameters { axis 0 1 0 anchor 0.03 -0.05 -0.036 dampingConstant 0.0002 }
       device [
         RotationalMotor { name "wheel_FR" maxTorque 0.9 maxVelocity 80.0
           acceleration 22.0 controlPID 8 0 0 sound "" }
         PositionSensor { name "wheel_FR_sensor" }
       ]
-      endPoint Solid { translation 0.062 -0.05 -0.036 name "wheel_FR_link" contactMaterial "wheel"
+      endPoint Solid { translation 0.03 -0.05 -0.036 name "wheel_FR_link" contactMaterial "wheel"
         children [
           Pose { rotation 1 0 0 1.57079632679 children [
             Shape { appearance PBRAppearance { baseColor .02 .022 .025 roughness 0.85 metalness 0.05 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
@@ -153,13 +153,13 @@ PROTO SpiderBotMorph [
       }
     }
     HingeJoint {
-      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.062 0.05 -0.036 dampingConstant 0.0002 }
+      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.03 0.05 -0.036 dampingConstant 0.0002 }
       device [
         RotationalMotor { name "wheel_RL" maxTorque 0.9 maxVelocity 80.0
           acceleration 22.0 controlPID 8 0 0 sound "" }
         PositionSensor { name "wheel_RL_sensor" }
       ]
-      endPoint Solid { translation -0.062 0.05 -0.036 name "wheel_RL_link" contactMaterial "wheel"
+      endPoint Solid { translation -0.03 0.05 -0.036 name "wheel_RL_link" contactMaterial "wheel"
         children [
           Pose { rotation 1 0 0 1.57079632679 children [
             Shape { appearance PBRAppearance { baseColor .02 .022 .025 roughness 0.85 metalness 0.05 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }
@@ -179,13 +179,13 @@ PROTO SpiderBotMorph [
       }
     }
     HingeJoint {
-      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.062 -0.05 -0.036 dampingConstant 0.0002 }
+      jointParameters HingeJointParameters { axis 0 1 0 anchor -0.03 -0.05 -0.036 dampingConstant 0.0002 }
       device [
         RotationalMotor { name "wheel_RR" maxTorque 0.9 maxVelocity 80.0
           acceleration 22.0 controlPID 8 0 0 sound "" }
         PositionSensor { name "wheel_RR_sensor" }
       ]
-      endPoint Solid { translation -0.062 -0.05 -0.036 name "wheel_RR_link" contactMaterial "wheel"
+      endPoint Solid { translation -0.03 -0.05 -0.036 name "wheel_RR_link" contactMaterial "wheel"
         children [
           Pose { rotation 1 0 0 1.57079632679 children [
             Shape { appearance PBRAppearance { baseColor .02 .022 .025 roughness 0.85 metalness 0.05 } geometry Cylinder { radius 0.02 height 0.014 subdivision 32 } }

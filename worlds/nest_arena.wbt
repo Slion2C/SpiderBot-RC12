@@ -7,7 +7,7 @@ WorldInfo { title "SpiderBot Nest Arena" basicTimeStep 8
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
     ContactProperties { material1 "foot" material2 "floor" coulombFriction [ 1.05 ]
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
-    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 0.65 ]
+    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 0.65 0.18 ]
       bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
     ContactProperties { material1 "robot" material2 "wheel" coulombFriction [ 0.05 ] bounce 0
       bumpSound "" rollSound "" slideSound "" }
@@ -42,13 +42,13 @@ DEF GUARD2 SpiderBotMorph { name "Guard2" customData "{\"scenario\": \"swarm_gua
   massScale 1.0
   torqueLimit 2.4
 }
-DEF SPIDER SpiderBotMorph { customData "{\"scenario\": \"interactive\", \"morph\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999], \"target\": {\"path\": [[2.6, 0.0], [7.2, 0.0]], \"speed\": 0.9}}"
+DEF SPIDER SpiderBotMorph { customData "{\"scenario\": \"interactive\", \"morph\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999], \"target\": {\"path\": [[2.6, 0.0], [3.2, 0.0], [3.6, 0.35], [4.0, 0.6], [4.4, 0.35], [4.8, 0.0], [5.2, -0.35], [5.6, -0.6], [6.0, -0.35], [6.4, 0.0]], \"speed\": 0.9}}"
   translation 0.35 0 0.117
   rotation 0 0 1 0
   massScale 1.0
   torqueLimit 2.4
 }
-Robot { name "test_supervisor" supervisor TRUE controller "test_supervisor" customData "{\"scenario\": \"interactive\", \"morph\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999], \"target\": {\"path\": [[2.6, 0.0], [7.2, 0.0]], \"speed\": 0.9}}"
+Robot { name "test_supervisor" supervisor TRUE controller "test_supervisor" customData "{\"scenario\": \"interactive\", \"morph\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999], \"target\": {\"path\": [[2.6, 0.0], [3.2, 0.0], [3.6, 0.35], [4.0, 0.6], [4.4, 0.35], [4.8, 0.0], [5.2, -0.35], [5.6, -0.6], [6.0, -0.35], [6.4, 0.0]], \"speed\": 0.9}}"
   children [ Emitter { name "command_emitter" channel 1 }
     Receiver { name "telemetry_receiver" channel 2 } ]
 }

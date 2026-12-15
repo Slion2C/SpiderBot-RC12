@@ -265,7 +265,7 @@ def main():
             hunt_info = {
                 "scenario": "morph_hunt", "duration": 30, "result_dir": str(hunt_dir),
                 "mission": "hunt", "initial_translation": [0.35, 0.0, z],
-                "target": {"path": [[2.6, 0.0], [7.2, 0.0]], "speed": 0.9},
+                "target": {"path": [[2.6, 0.0], [3.2, 0.0], [3.6, 0.35], [4.0, 0.60], [4.4, 0.35], [4.8, 0.0], [5.2, -0.35], [5.6, -0.60], [6.0, -0.35], [6.4, 0.0]], "speed": 0.9},
             }
             hunt_world = ROOT / "worlds" / f"_morph_verify_hunt_{stamp}.wbt"
             hunt_world.write_text(
@@ -289,7 +289,7 @@ def main():
             nest_info = {
                 "scenario": "morph_nest", "duration": 32, "result_dir": str(nest_dir),
                 "mission": "hunt", "initial_translation": [0.35, 0.0, z],
-                "target": {"path": [[2.6, 0.0], [7.2, 0.0]], "speed": 0.9},
+                "target": {"path": [[2.6, 0.0], [3.2, 0.0], [3.6, 0.35], [4.0, 0.60], [4.4, 0.35], [4.8, 0.0], [5.2, -0.35], [5.6, -0.60], [6.0, -0.35], [6.4, 0.0]], "speed": 0.9},
             }
             nest_world = ROOT / "worlds" / f"_morph_verify_nest_{stamp}.wbt"
             nest_world.write_text(
@@ -312,6 +312,7 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 
