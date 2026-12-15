@@ -54,6 +54,7 @@ def sample_frames():
         pack_fault(10, "depth_blackout", False),
         pack_fault(11, "foot_sensor_dropout", True),
         pack_velocity(12, 0.0, 0.0, 0.0),
+        pack_mission(13, "hunt"),
     ]
 
 

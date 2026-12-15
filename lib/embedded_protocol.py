@@ -76,7 +76,7 @@ def pack_fault(seq, name, enable=True):
 
 
 def pack_mission(seq, action):
-    code = {"stop": 0, "start": 1, "estop": 2}.get(action)
+    code = {"stop": 0, "start": 1, "estop": 2, "hunt": 3}.get(action)
     if code is None:
         raise ValueError("unknown mission action")
     return pack_frame(MSG_MISSION_CTRL, seq, struct.pack("<B", code))
@@ -171,4 +171,4 @@ def decode_fault(payload):
 
 
 def decode_mission(payload):
-    return {0: "stop", 1: "start", 2: "estop"}.get(payload[0])
+    return {0: "stop", 1: "start", 2: "estop", 3: "hunt"}.get(payload[0])

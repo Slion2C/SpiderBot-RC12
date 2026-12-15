@@ -158,6 +158,39 @@ class MorphTests(unittest.TestCase):
         self.assertAlmostEqual(self.morph.wheel_omega["FR"], step)
         self.assertLess(self.morph.wheel_omega["FL"], 10.0)
 
+    def test_wheel_accel_override(self):
+        self.assertTrue(self.morph.request("WHEEL_ROVER", self.good))
+        _settle(self.morph, self.good)
+        self.morph.update(0.1, 1.4, 0.0, self.good)
+        base = self.morph.wheel_omega["FL"]
+        self.assertAlmostEqual(base, self.morph_cfg["wheel_accel"] * 0.1)
+        self.morph.wheel_accel_override = 90.0
+        self.morph.update(0.1, 1.4, 0.0, self.good)
+        self.assertAlmostEqual(self.morph.wheel_omega["FL"], base + 9.0)
+        self.morph.wheel_accel_override = None
+        self.morph.update(0.1, 1.4, 0.0, self.good)
+        self.assertAlmostEqual(self.morph.wheel_omega["FL"], base + 9.0 + self.morph_cfg["wheel_accel"] * 0.1)
+
+    def test_foot_toe_and_look(self):
+        morph = self.morph_cfg
+        self.assertIn("foot", morph)
+        self.assertIn("look", morph)
+        leg_cfg = dict(self.cfg)
+        leg_cfg.update(morph.get("gait_overrides") or {})
+        leg_cfg["foot"] = morph["foot"]
+        leg_cfg["look"] = morph["look"]
+        proto = leg_model("FL", leg_cfg)
+        self.assertIn('name "FL_toe"', proto)
+        self.assertIn('name "FL_toe_sensor"', proto)
+        self.assertIn("minStop -0.55 maxStop 0.2 springConstant 0.15 dampingConstant 0.003", proto)
+        self.assertNotIn('RotationalMotor { name "FL_toe', proto)
+        self.assertIn('contactMaterial "foot"', proto)
+        self.assertIn('name "FL_toe"', proto)
+        self.assertNotIn('name "FL_toe"', leg_model("FL", self.cfg))
+        toe_mass = morph["foot"]["toe"]["mass"]
+        self.assertIn(f"mass %<= fields.massScale.value * {self.cfg['foot_mass'] - 0.002 - toe_mass:.3f} >%", proto)
+        self.assertEqual(proto.count('contactMaterial "foot"'), 2)
+
     def test_paths_and_gates(self):
         self.assertTrue(self.morph.request("WHEEL_ROVER", self.good))
         _settle(self.morph, self.good)
@@ -297,7 +330,9 @@ class MorphTests(unittest.TestCase):
         self.assertEqual(self.morph_cfg["crawl_gait"], "tripod")
         self.assertEqual(self.morph_cfg["crawl_speed_cap"], 0.15)
         self.assertEqual(self.morph_cfg["wheel_cruise"], 0.75)
-        self.assertEqual(self.morph_cfg["wheel_max_speed"], 50.0)
+        self.assertEqual(self.morph_cfg["wheel_max_speed"], 80.0)
+        self.assertEqual(self.morph_cfg["foot"]["toe"]["mass"], 0.002)
+        self.assertEqual(self.morph_cfg["hunt"]["capture_range_m"], 1.25)
         self.assertEqual(self.morph_cfg["transition"]["lowering_s"], 0.45)
         overrides = self.morph_cfg["gait_overrides"]
         self.assertEqual(overrides["cruise_speed"], 0.18)
@@ -400,3 +435,4 @@ class VisionAndMissionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

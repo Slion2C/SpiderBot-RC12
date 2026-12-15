@@ -18,8 +18,8 @@ def vec(values):
     return " ".join(f"{x:.10g}" for x in values)
 
 
-def appearance(color):
-    return f"PBRAppearance {{ baseColor {color} roughness 0.7 metalness 0.2 }}"
+def appearance(color, roughness=0.7, metalness=0.2):
+    return f"PBRAppearance {{ baseColor {color} roughness {roughness} metalness {metalness} }}"
 
 
 def box(size,translation,color,rotation="0 0 1 0"):
@@ -27,10 +27,23 @@ def box(size,translation,color,rotation="0 0 1 0"):
       Shape {{ appearance {appearance(color)} geometry Box {{ size {vec(size)} }} }} ] }}'''
 
 
-def joint_housing():
-    return f'''Shape {{ appearance {appearance('.16 .19 .21')} geometry Sphere {{ radius .018 subdivision 2 }} }}
+def joint_housing(look=None):
+    if not look:
+        return f'''Shape {{ appearance {appearance('.16 .19 .21')} geometry Sphere {{ radius .018 subdivision 2 }} }}
       Pose {{ translation 0 -.018 0 rotation 1 0 0 1.570796 children [
         Shape {{ appearance {appearance('.55 .58 .58')} geometry Cylinder {{ radius .010 height .004 subdivision 12 }} }} ] }}'''
+    # Bit-style radial actuator disc: dark shell, pale rim, orange hub cap, six spokes.
+    spokes = ''.join(
+        f'''Pose {{ translation 0 -.0215 0 rotation 0 1 0 {angle} children [
+          Shape {{ appearance {appearance(look["steel"], 0.4, 0.55)} geometry Box {{ size .031 .003 .0028 }} }} ] }}'''
+        for angle in (0.0, 1.0471975512, 2.0943951024)
+    )
+    return f'''Shape {{ appearance {appearance(look["chassis"], 0.35, 0.55)} geometry Sphere {{ radius .017 subdivision 2 }} }}
+      Pose {{ translation 0 -.019 0 rotation 1 0 0 1.570796 children [
+        Shape {{ appearance {appearance(look["joint"], 0.35, 0.6)} geometry Cylinder {{ radius .016 height .004 subdivision 20 }} }}
+        Shape {{ appearance {appearance(look["armor"], 0.34, 0.45)} geometry Cylinder {{ radius .0135 height .0046 subdivision 20 }} }}
+        Shape {{ appearance {appearance(look["accent"], 0.4, 0.35)} geometry Cylinder {{ radius .006 height .0052 subdivision 16 }} }} ] }}
+      {spokes}'''
 
 
 def armor_geometry(x,y,z,chamfer):
@@ -100,34 +113,92 @@ def leg_model(leg, cfg):
     pad=cfg['foot_pad_size']
     rod=c-cfg.get('tibia_tip_clearance',.02)
     carriage=cfg.get('ankle_carriage_mass',.003)
+    look=cfg.get('look')
+    foot=cfg.get('foot')
+    if look:
+        coxa_c,femur_c,tibia_c=look['chassis'],look['armor'],look['armor']
+        housing=joint_housing(look)
+        coxa_cover=box([a*.82,.032,.008],[a*.5,0,.016],look['armor'])
+        femur_plate=''
+        femur_cover=(box([b*.72,.036,.009],[b*.46,0,.019],look['armor'])+'\n                  '
+                     +box([b*.34,.010,.002],[b*.46,0,.0242],look['accent'])+'\n                  '
+                     +box([b*.55,.004,.018],[b*.48,.0165,-.001],look['chassis']))
+        tibia_cover=(box([c-rod,.026,.007],[(c+rod)/2,0,.011],look['armor'])+'\n                        '
+                     +box([(c-rod)*.42,.008,.002],[(c+rod)/2,0,.0158],look['accent']))
+        tibia_ridge_c=look['steel']; tibia_side_c=look['chassis']
+        ankle_carriage_c=look['steel']; ankle_shell_c=look['joint']
+    else:
+        coxa_c,femur_c,tibia_c='.20 .24 .27','.39 .43 .43','.16 .20 .22'
+        housing=joint_housing()
+        coxa_cover=femur_cover=tibia_cover=''
+        femur_plate=box([b*.65,.032,.006],[b*.48,0,.018],'.23 .31 .29')
+        tibia_ridge_c='.48 .53 .55'; tibia_side_c='.38 .52 .50'
+        ankle_carriage_c='.45 .5 .51'; ankle_shell_c='.4 .47 .48'
+    toe_mass=0.0
+    if foot:
+        toe=foot['toe']; heel=foot['heel']
+        toe_len=float(toe['length']); toe_w=float(toe['width']); toe_t=float(toe['thickness'])
+        toe_mass=float(toe['mass']); jx,jy,jz=(float(v) for v in toe['hinge'])
+        pad_t=float(pad[2]); rubber_t=float(heel.get('rubber',.003))
+        heel_len=float(pad[0])-toe_len; heel_cx=-float(pad[0])/2+heel_len/2
+        mat=foot.get('contact_material','foot')
+        rubber=look['rubber'] if look else '.02 .022 .025'
+        foot_armor=look['armor'] if look else '.4 .47 .48'
+        foot_accent=look['accent'] if look else '.95 .48 .10'
+        prong_w=(toe_w-.004)/2; toe_y=(.004+prong_w)/2
+        heel_vis=(box([heel_len,pad[1],rubber_t],[heel_cx,0,-pad_t+rubber_t/2],rubber)+'\n                              '
+                  +box([heel_len,pad[1],pad_t-rubber_t],[heel_cx,0,-(pad_t-rubber_t)/2],foot_armor)+'\n                              '
+                  +box([.004,pad[1]*.9,.004],[heel_cx-heel_len/2+.004,0,-.004],foot_accent))
+        prongs=''.join(box([toe_len,prong_w,toe_t],[toe_len/2,sign*toe_y,-.001],foot_armor) for sign in (-1,1))
+        toe_joint=f'''HingeJoint {{ jointParameters HingeJointParameters {{ axis 0 1 0 anchor {jx} {jy} {jz}
+                              minStop {toe['min']} maxStop {toe['max']} springConstant {toe['spring']} dampingConstant {toe['damping']} }}
+                            device [ PositionSensor {{ name "{leg}_toe_sensor" }} ]
+                            endPoint Solid {{ translation {jx} {jy} {jz} name "{leg}_toe" contactMaterial "{mat}" children [
+                              {prongs}
+                            ] boundingObject Pose {{ translation {toe_len/2} 0 -.001 children [ Box {{ size {toe_len} {toe_w} {toe_t} }} ] }}
+                            physics {physics(toe_mass)} }} }}'''
+        foot_children=heel_vis+'\n                              '+toe_joint
+        foot_bounds=f'''Pose {{ translation {heel_cx} 0 {-pad_t/2} children [ Box {{ size {heel_len} {pad[1]} {pad_t} }} ] }}'''
+        foot_body_mass=cfg['foot_mass']-.002-toe_mass
+    else:
+        foot_children='\n                              '.join([
+            box([.028,.025,.006],[0,0,-.003],'.25 .3 .32'),
+            box([.038,.030,.006],[0,0,-.009],'.08 .1 .11'),
+            ''.join(box([.015,.005,.004],[.016,y,-.008],'.48 .53 .5') for y in (-.011,0,.011)),
+            box([.006,.026,.004],[-.016,0,-.009],'.12 .16 .17'),
+        ])
+        foot_bounds=f'Pose {{ translation 0 0 {-pad[2]/2} children [ Box {{ size {vec(pad)} }} ] }}'
+        foot_body_mass=cfg['foot_mass']-.002
+    foot_mat=foot.get('contact_material','robot') if foot else 'robot'
     return f'''
     Pose {{ translation {hx} {hy} 0 rotation 0 0 1 {BASE_YAW[leg]} children [
       HingeJoint {{ jointParameters HingeJointParameters {{ axis 0 0 1 position 0
         minStop {limits[0][0]} maxStop {limits[0][1]} dampingConstant 0.001 }}
         {motor(leg, 'hip_yaw', cfg, 0)}
         endPoint DEF {leg}_COXA Solid {{ name "{leg}_coxa" contactMaterial "robot"
-          children [ {segment(a, .028, '.20 .24 .27')} {joint_housing()}
+          children [ {segment(a, .028, coxa_c)} {coxa_cover} {housing}
             HingeJoint {{ jointParameters HingeJointParameters {{ axis 0 1 0 anchor {a} 0 0
               position {q[1]} minStop {limits[1][0]} maxStop {limits[1][1]} dampingConstant 0.001 }}
               {motor(leg, 'hip_pitch', cfg, 1)}
               endPoint DEF {leg}_FEMUR Solid {{ translation {a} 0 0 rotation 0 1 0 {q[1]}
                 name "{leg}_femur" contactMaterial "robot"
-                children [ {segment(b, .028, '.39 .43 .43')} {joint_housing()}
-                  {box([b*.65,.032,.006],[b*.48,0,.018],'.23 .31 .29')}
+                children [ {segment(b, .028, femur_c)} {housing} {femur_plate}
+                  {femur_cover}
                   HingeJoint {{ jointParameters HingeJointParameters {{ axis 0 1 0 anchor {b} 0 0
                     position {q[2]} minStop {limits[2][0]} maxStop {limits[2][1]} dampingConstant 0.001 }}
                     {motor(leg, 'knee_pitch', cfg, 2)}
                     endPoint DEF {leg}_TIBIA TouchSensor {{ translation {b} 0 0 rotation 0 1 0 {q[2]}
                       name "{leg}_tibia_contact" type "bumper" contactMaterial "robot"
-                      children [ {segment(rod, .024, '.16 .20 .22')} {joint_housing()}
-                        {box([c-rod,.008,.008],[(c+rod)/2,0,0],'.48 .53 .55')}
-                        {box([c*.65,.006,.005],[c*.5,-.014,0],'.38 .52 .50')}
+                      children [ {segment(rod, .024, tibia_c)} {housing}
+                        {box([c-rod,.008,.008],[(c+rod)/2,0,0],tibia_ridge_c)}
+                        {box([c*.65,.006,.005],[c*.5,-.014,0],tibia_side_c)}
+                        {tibia_cover}
                         SliderJoint {{ jointParameters JointParameters {{ axis 1 0 0
                             minStop {cfg['suspension_limits'][0]} maxStop {cfg['suspension_limits'][1]}
                             springConstant {cfg['suspension_spring']} dampingConstant {cfg['suspension_damping']} }}
                           device [ PositionSensor {{ name "{leg}_suspension_sensor" }} ]
                           endPoint Solid {{ translation {c} 0 0 name "{leg}_ankle_carriage"
-                            children [ Shape {{ appearance {appearance('.45 .5 .51')} geometry Sphere {{ radius .004 subdivision 2 }} }}
+                            children [ Shape {{ appearance {appearance(ankle_carriage_c)} geometry Sphere {{ radius .004 subdivision 2 }} }}
                         Hinge2Joint {{ jointParameters HingeJointParameters {{ axis 0 1 0
                             position {-q[1]-q[2]} minStop -2.9 maxStop 1.3 dampingConstant .003
                             }}
@@ -137,15 +208,12 @@ def leg_model(leg, cfg):
                             PositionSensor {{ name "{leg}_ankle_pitch_sensor" }} ]
                           device2 [ PositionSensor {{ name "{leg}_ankle_roll_sensor" }} ]
                           endPoint Solid {{ rotation 0 1 0 {-q[1]-q[2]} name "{leg}_ankle_shell" children [
-                              Shape {{ appearance {appearance('.4 .47 .48')} geometry Sphere {{ radius {cfg.get("ankle_shell_radius",.009)} subdivision 2 }} }}
+                              Shape {{ appearance {appearance(ankle_shell_c)} geometry Sphere {{ radius {cfg.get("ankle_shell_radius",.009)} subdivision 2 }} }}
                             DEF {leg}_FOOT TouchSensor {{
-                            name "{leg}_foot_contact" type "force-3d" lookupTable [] contactMaterial "robot" children [
-                              {box([.028,.025,.006],[0,0,-.003],'.25 .3 .32')}
-                              {box([.038,.030,.006],[0,0,-.009],'.08 .1 .11')}
-                              {''.join(box([.015,.005,.004],[.016,y,-.008],'.48 .53 .5') for y in (-.011,0,.011))}
-                              {box([.006,.026,.004],[-.016,0,-.009],'.12 .16 .17')}
-                            ] boundingObject Pose {{ translation 0 0 {-pad[2]/2} children [ Box {{ size {vec(pad)} }} ] }}
-                            physics {physics(cfg['foot_mass']-.002)} }}
+                            name "{leg}_foot_contact" type "force-3d" lookupTable [] contactMaterial "{foot_mat}" children [
+                              {foot_children}
+                            ] boundingObject {foot_bounds}
+                            physics {physics(foot_body_mass)} }}
                           ] boundingObject Sphere {{ radius {cfg.get("ankle_shell_radius",.009)} }} physics {physics(.002)} }}
                         }}
                             ] boundingObject Sphere {{ radius .004 }} physics {physics(carriage)}

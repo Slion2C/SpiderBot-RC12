@@ -6,6 +6,8 @@ Supervisor pose. A manual abort freezes the script and drops the velocity.
 
 
 class CapstoneMission:
+    kind = "capstone"
+
     def __init__(self):
         self.phase = "IDLE"
         self.active = False
@@ -28,7 +30,10 @@ class CapstoneMission:
         self.phase = "ABORTED"
         self.active = False
 
-    def update(self, dt, x, morph_mode, morph_busy, beacon_detected=False):
+    def update(self, dt, x, morph_mode, morph_busy, beacon_detected=False,
+               beacon=None, range_m=None):
+        # beacon / range_m are accepted so the controller can drive either
+        # mission kind with one call shape; the capstone script ignores them.
         if not self.active:
             return self._out(0.0, 0.0, None, False)
         x = float(x)
@@ -42,14 +47,19 @@ class CapstoneMission:
             else:
                 return self._drive("WHEEL_ROVER", morph_mode, morph_busy, 0.75, 0.0)
         if self.phase == "S2_TUNNEL_PASS":
-            # Arch ends at world x=2.80 (odometry x=2.45). Exit crawl at odometry x=2.65
-            # (world x~3.00), clear of the arch and 54 cm ahead of the step face at x=3.54.
-            if x >= 2.65 and morph_mode == "STEALTH_CRAWL" and not morph_busy:
+            # Arch ends at world x=2.80 (odometry x=2.45). The rear feet trail the body
+            # by ~0.13 m, so unfolding at odometry 2.65 left the rear leg snagging the
+            # arch end. Exit at odometry 2.85 (world x~3.20): clear of the arch and
+            # still ~34 cm ahead of the step face at world x=3.54.
+            if x >= 2.85 and morph_mode == "STEALTH_CRAWL" and not morph_busy:
                 self.phase = "S3_TERRAIN_CLIMB"
             else:
                 return self._drive("STEALTH_CRAWL", morph_mode, morph_busy, 0.14, 0.0)
         if self.phase == "S3_TERRAIN_CLIMB":
-            if x >= 4.78 and morph_mode == "HEXAPOD_WALK" and not morph_busy:
+            # Odometry runs ~0.18 m ahead of truth on the new split-toe feet, so 4.96
+            # puts the sentry post back at world x~5.13 (same physical spot as the
+            # validated 4.78 run) while the terrain still ends at world x=5.16.
+            if x >= 4.96 and morph_mode == "HEXAPOD_WALK" and not morph_busy:
                 self.phase = "S4_SENTRY_SEARCH"
             else:
                 out = self._drive("HEXAPOD_WALK", morph_mode, morph_busy, 0.088, 0.0)
@@ -72,6 +82,11 @@ class CapstoneMission:
                 self.phase = "DONE"
                 self.active = False
                 return self._out(0.0, 0.0, None, False)
+            if not self.saw_wave and morph_mode == "SENTRY_GIMBAL":
+                # The sentry gimbal can unload a foot at the terrain edge, and the wave
+                # gate requires all six feet loaded. Level back to hexapod first, then
+                # request the wave; the gate is re-evaluated from the level stance.
+                return self._drive("HEXAPOD_WALK", morph_mode, morph_busy, 0.0, 0.0)
             return self._drive("WAVE_GREET", morph_mode, morph_busy, 0.0, 0.0)
         self.active = False
         return self._out(0.0, 0.0, None, False)

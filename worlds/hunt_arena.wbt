@@ -1,0 +1,44 @@
+#VRML_SIM R2025a utf8
+EXTERNPROTO "../protos/SpiderBotMorph.proto"
+WorldInfo { title "SpiderBot Hunt Arena" basicTimeStep 8
+  coordinateSystem "ENU" gravity 9.81 randomSeed 42
+  contactProperties [
+    ContactProperties { material1 "robot" material2 "floor" coulombFriction [ 0.8 ]
+      bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
+    ContactProperties { material1 "foot" material2 "floor" coulombFriction [ 1.05 ]
+      bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
+    ContactProperties { material1 "wheel" material2 "floor" coulombFriction [ 0.65 ]
+      bounce 0 softCFM 0.00001 bumpSound "" rollSound "" slideSound "" }
+    ContactProperties { material1 "robot" material2 "wheel" coulombFriction [ 0.05 ] bounce 0
+      bumpSound "" rollSound "" slideSound "" }
+  ]
+}
+Viewpoint { position 2.9 -2.4 1.35 orientation -0.2153016362 0.1823878482 0.9593643095 1.776714418
+  near 0.005 follow "SpiderBot" }
+Background { skyColor [ 0.08 0.10 0.13 ] }
+DirectionalLight { direction -0.3 0.4 -1 intensity 1.8 castShadows TRUE }
+DirectionalLight { direction 0.5 -0.5 -1 intensity 0.7 }
+DEF FLOOR Solid { translation 2.5 0.0 -0.01 name "floor" contactMaterial "floor"
+  children [ Shape { appearance PBRAppearance { baseColor .34 .37 .39 roughness 0.7 metalness 0.2 } geometry Box { size 11.0 7.0 0.02 } } ]
+  boundingObject Box { size 11.0 7.0 0.02 }
+}
+Pose { translation 1.2 0 0.002 children [
+      Shape { appearance PBRAppearance { baseColor .28 .36 .40 roughness 0.7 metalness 0.2 } geometry Box { size 2.4 1.6 0.001 } } ] }Pose { translation 2.8 1.6 0.002 children [
+      Shape { appearance PBRAppearance { baseColor .30 .34 .30 roughness 0.7 metalness 0.2 } geometry Box { size 2 1 0.001 } } ] }
+DEF TARGET Solid { translation 2.6 0.0 0.23 name "target" contactMaterial "floor"
+      children [ Shape { appearance PBRAppearance { baseColor 0.90 0.04 0.03 emissiveColor 0.55 0.02 0.01 roughness 0.4 metalness 0.1 } geometry Box { size 0.18 0.18 0.38 } }
+        Pose { translation 0 0 0.24 children [ Shape { appearance PBRAppearance { baseColor 0.90 0.04 0.03 emissiveColor 0.55 0.02 0.01 roughness 0.4 metalness 0.1 } geometry Sphere { radius 0.05 } } ] } ]
+      boundingObject Pose { translation 0 0 0 children [ Box { size 0.18 0.18 0.38 } ] } }
+DEF CAPTURE_NET Pose { translation 0 0 -2 children [ Shape {
+  appearance PBRAppearance { baseColor 0.95 0.62 0.18 transparency 0.35 roughness 0.35 metalness 0.2 }
+  geometry Box { size 0.34 0.34 0.46 } } ] }
+DEF SPIDER SpiderBotMorph { customData "{\"scenario\": \"interactive\", \"morph\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999], \"target\": {\"path\": [[2.6, 0.0], [7.2, 0.0]], \"speed\": 0.9}}"
+  translation 0.35 0 0.117
+  rotation 0 0 1 0
+  massScale 1.0
+  torqueLimit 2.4
+}
+Robot { name "test_supervisor" supervisor TRUE controller "test_supervisor" customData "{\"scenario\": \"interactive\", \"morph\": true, \"initial_translation\": [0.35, 0.0, 0.11699999999999999], \"target\": {\"path\": [[2.6, 0.0], [7.2, 0.0]], \"speed\": 0.9}}"
+  children [ Emitter { name "command_emitter" channel 1 }
+    Receiver { name "telemetry_receiver" channel 2 } ]
+}

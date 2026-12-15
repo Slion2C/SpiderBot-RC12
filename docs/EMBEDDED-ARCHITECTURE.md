@@ -166,3 +166,12 @@ Webots 控制器和地面站用 Python。`firmware/` 是给 MCU 移植看的参�
 
 **重复双击启动器会怎样？**  
 8765 已可连接时，启动器和地面站都打开浏览器并以 0 退出。UDP 47800 被别的程序占用、HTTP 又没起来时，地面站打印端口占用并返回 1。
+
+**巡猎任务在协议里怎么表示？**  
+`MSG_MISSION_CTRL` 的 action 在原有 0 停 / 1 起 / 2 急停之外新增 **3 = hunt**；`lib/embedded_protocol.py`、`firmware/spider_protocol.h/.c`、`firmware/freertos_tasks_template.c` 与 C 互测（`tests/test_c_firmware_interop.py`）同步；C 侧对未知/越界 action 仍按原规则拒绝。巡猎状态机在 `lib/hunt_mission.py`，输入仍是相机信标（`area_ratio`/`cx_norm`/`cy_norm`）与 `range_front`，输出 `{active,phase,vx,wz,morph,terrain,done,sprint,range}`；`sprint=true` 时控制器把轮加速切到 90 rad/s²、相机降到 64 ms。
+
+**巡猎为什么没有云台锁定段？**  
+对照比特的巡猎蜘蛛（发现→发射捕网），捕网就是终止条件；`HOLD/SENTRY_GIMBAL` 锁定只保留给哨兵模式。巡猎流程：SCAN（用腿原地转）→ CHASE（收腿上车、1.4 m/s）→ CAPTURE（1.25 m / 0.18 / 0.20 s 后射网，制动 0.90 s）→ DONE。多机场景（`worlds/nest_arena.wbt`）里守卫生成时带 `link:false`、`no_emitter:true`，不抢地面站与频道；PROTO 的 `name` 字段用于区分机器人实例。
+
+**足端/外观改了对固件契约有什么影响？**  
+29 自由度口径不变：每腿 4 主动 + 3 被动（踝侧滚、悬挂、分趾趾关节）。分趾趾关节是纯弹性的 HingeJoint（无电机），不占控制通道；`spider_kinematics.c` 的 24 主动关节解算不变。`foot|floor` 接触材料与摩擦在 `config_morph.json` 的 `foot` 段；`config.json` 与 RC12 模型不变。

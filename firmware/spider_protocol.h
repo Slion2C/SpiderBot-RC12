@@ -33,6 +33,7 @@
 #define SPIDER_MISSION_STOP 0u
 #define SPIDER_MISSION_START 1u
 #define SPIDER_MISSION_ESTOP 2u
+#define SPIDER_MISSION_HUNT 3u
 
 typedef struct spider_decoder {
     uint8_t buf[SPIDER_DECODER_CAP];

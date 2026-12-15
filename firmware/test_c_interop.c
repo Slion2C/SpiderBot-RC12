@@ -7,7 +7,7 @@
      fault 4 clear, mission 1 estop, heartbeat 1 time 10,
      morph 2 HEX, morph 3 CRAWL, morph 5 SENTRY, morph 6 WAVE,
      mission 8 start, mission 9 stop, fault 10 depth_blackout off,
-     fault 11 foot_sensor_dropout on, vel 12 zeros.
+     fault 11 foot_sensor_dropout on, vel 12 zeros, mission 13 hunt.
 */
 
 #include "spider_kinematics.h"
@@ -89,7 +89,8 @@ static size_t build_samples(uint8_t *out, size_t cap) {
         || push(cap, &n, spider_pack_mission(out + n, cap - n, 9, SPIDER_MISSION_STOP))
         || push(cap, &n, spider_pack_fault(out + n, cap - n, 10, SPIDER_FAULT_DEPTH_BLACKOUT, 0))
         || push(cap, &n, spider_pack_fault(out + n, cap - n, 11, SPIDER_FAULT_FOOT_DROPOUT, 1))
-        || push(cap, &n, spider_pack_velocity(out + n, cap - n, 12, 0.0f, 0.0f, 0.0f))) {
+        || push(cap, &n, spider_pack_velocity(out + n, cap - n, 12, 0.0f, 0.0f, 0.0f))
+        || push(cap, &n, spider_pack_mission(out + n, cap - n, 13, SPIDER_MISSION_HUNT))) {
         return 0;
     }
     return n;
@@ -172,6 +173,10 @@ static int self_test(void) {
     CHECK(code == 0 && enable == 0, "clear bytes");
     n = spider_pack_mission(frame, sizeof frame, 1, SPIDER_MISSION_ESTOP);
     CHECK(spider_decode_mission(frame + 7, 1, &action) && action == SPIDER_MISSION_ESTOP, "estop");
+    n = spider_pack_mission(frame, sizeof frame, 13, SPIDER_MISSION_HUNT);
+    CHECK(n == 10, "hunt size");
+    CHECK(frame[7] == 3u, "hunt payload");
+    CHECK(spider_decode_mission(frame + 7, 1, &action) && action == SPIDER_MISSION_HUNT, "hunt");
     CHECK(spider_pack_morph(frame, sizeof frame, 1, 9) == 0, "bad morph");
     CHECK(spider_pack_fault(frame, sizeof frame, 1, 9, 1) == 0, "bad fault");
     CHECK(spider_pack_mission(frame, sizeof frame, 1, 9) == 0, "bad mission");
@@ -182,7 +187,7 @@ static int self_test(void) {
     for (i = 0; i < n; i++) {
         spider_decoder_feed(&g_dec, samples + i, 1, NULL, NULL);
     }
-    CHECK(g_dec.frames == 15 && g_dec.crc_failures == 0 && g_dec.dropped == 18, "sample stats");
+    CHECK(g_dec.frames == 16 && g_dec.crc_failures == 0 && g_dec.dropped == 21, "sample stats");
 
     spider_watchdog_init(&wd, 0.5);
     CHECK(!spider_watchdog_expired(&wd, 1000.0), "unarmed");
@@ -270,7 +275,7 @@ static int self_test(void) {
         spider_wheel_differential(0.75f, 0.0f, &kcfg, &wl, &wr);
         CHECK(fabsf(wl - 37.5f) < 1e-4f && fabsf(wr - 37.5f) < 1e-4f, "wheel straight");
         spider_wheel_differential(2.0f, 0.0f, &kcfg, &wl, &wr);
-        CHECK(fabsf(wl - 50.0f) < 1e-4f && fabsf(wr - 50.0f) < 1e-4f, "wheel clamp");
+        CHECK(fabsf(wl - 80.0f) < 1e-4f && fabsf(wr - 80.0f) < 1e-4f, "wheel clamp");
     }
 
     printf("SELF-TEST PASS\n");

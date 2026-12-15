@@ -6,6 +6,7 @@ Webots binary is missing. Temporary worlds are removed. Result JSON stays.
 import csv
 import datetime
 import json
+import math
 import socket
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from build_morph_model import _world, arena_geometry, load_configs
+from build_morph_model import _world, arena_geometry, guard_robot, hunt_arena_geometry, load_configs
 from launch_capstone import find_webots
 
 _RESOLVED_WEBOTS = find_webots(gui=False)
@@ -133,10 +134,70 @@ def check_capstone(result_dir, supervisor):
     }
 
 
+def check_hunt(result_dir, supervisor, tag="morph_hunt"):
+    rows = _rows(result_dir / f"{tag}.csv")
+    status = {}
+    status_path = result_dir / "morph-status.json"
+    if status_path.exists():
+        status = json.loads(status_path.read_text(encoding="utf-8"))
+    hunt = status.get("hunt") or {}
+    capture_rows = [r for r in rows if r.get("mission_phase") == "CAPTURE"]
+    scan_rows = [r for r in rows if r.get("mission_phase") == "SCAN"]
+    if not scan_rows:
+        scan_rows = [r for r in rows if r.get("mission_phase") not in ("", "IDLE", None)]
+    scan_time = float(scan_rows[0]["time"]) if scan_rows else None
+    capture_time = float(capture_rows[0]["time"]) if capture_rows else None
+    end = rows[-1] if rows else {}
+    final_distance = (math.hypot(float(end.get("x", 0.0)) - float(end.get("target_x", 0.0)),
+                                float(end.get("y", 0.0)) - float(end.get("target_y", 0.0)))
+                      if rows else 99.0)
+    peak = max((math.hypot(float(r.get("truth_vx", 0.0)), float(r.get("truth_vy", 0.0))) for r in rows),
+               default=0.0)
+    target_speed = 0.0
+    for a, b in zip(rows, rows[1:]):
+        if a.get("mission_phase") == "CHASE" and b.get("mission_phase") == "CHASE":
+            dt = float(b["time"]) - float(a["time"])
+            if dt > 1e-6:
+                target_speed = max(target_speed, math.hypot(
+                    float(b["target_x"]) - float(a["target_x"]),
+                    float(b["target_y"]) - float(a["target_y"])) / dt)
+    tilt = max((_tilt(r) for r in rows), default=99.0)
+    collision = any(int(float(r["self_collision"])) for r in rows)
+    wall = max((float(r.get("controller_wall_ms", 0.0) or 0.0) for r in rows), default=0.0)
+    camera_periods = {int(float(r.get("camera_period_ms", 0) or 0)) for r in rows}
+    duration = float(end.get("time", 0.0)) if rows else 0.0
+    capture_delta = (capture_time - scan_time) if (capture_time is not None and scan_time is not None) else 99.0
+    done_delta = (duration - scan_time) if scan_time is not None else 99.0
+    mission = status.get("mission")
+    passed = (mission == "DONE" and bool(hunt.get("captured")) and bool(hunt.get("locked"))
+              and capture_time is not None and capture_delta <= 8.0 and done_delta <= 12.0
+              and 0.50 <= final_distance <= 0.95 and peak >= 1.25 and target_speed >= 0.80
+              and tilt < 15.0 and not collision and wall < 25.0 and 64 in camera_periods)
+    return {"scenario": tag, "passed": passed, "mission": mission,
+            "captured": bool(hunt.get("captured")), "locked": bool(hunt.get("locked")),
+            "capture_time_s": capture_time, "capture_delta_s": capture_delta,
+            "done_delta_s": done_delta, "final_distance_m": final_distance,
+            "peak_speed_m_s": peak, "target_speed_m_s": target_speed,
+            "max_tilt_deg": tilt, "self_collision": collision,
+            "max_wall_ms": wall, "camera_periods_ms": sorted(camera_periods),
+            "duration_s": duration, "controller": supervisor.get("error")}
+
+
+def check_nest(result_dir, supervisor):
+    hunt = check_hunt(result_dir, supervisor, tag="morph_nest")
+    guards = supervisor.get("guards") or []
+    guard_ok = bool(guards) and all(
+        float(g["tilt_deg"]) < 25.0 and float(g["z"]) > 0.05 and (float(g["x"]) - 0.35) >= 0.20
+        for g in guards)
+    hunt.update({"scenario": "morph_nest", "guards": guards, "guards_ok": guard_ok,
+                 "passed": bool(hunt["passed"] and guard_ok)})
+    return hunt
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", choices=("sandbox", "capstone"))
+    parser.add_argument("--only", choices=("sandbox", "capstone", "hunt", "nest"))
     args = parser.parse_args()
     if not WEBOTS.exists():
         print(f"Webots not found: {WEBOTS}", flush=True)
@@ -148,10 +209,17 @@ def main():
     z = cfg["stance_height"] + cfg["foot_radius"]
     worlds = []
     reports = []
+
+    def finish():
+        (result_root / "summary.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
+        print(f"Results: {result_root}", flush=True)
+        return 0 if reports and all(item["passed"] for item in reports) else 1
+
+    def want(name):
+        return args.only is None or args.only == name
+
     try:
-        if args.only == "capstone":
-            reports.append({"scenario": "morph_sandbox", "passed": True, "skipped": True})
-        else:
+        if want("sandbox"):
             sandbox_dir = result_root / "morph_sandbox"
             sandbox_info = {
                 "scenario": "morph_sandbox", "duration": 32, "result_dir": str(sandbox_dir),
@@ -168,13 +236,9 @@ def main():
             reports.append(sandbox)
             print(json.dumps(sandbox, ensure_ascii=False), flush=True)
             if not sandbox["passed"]:
-                (result_root / "summary.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
-                print(f"Results: {result_root}", flush=True)
-                return 1
+                return finish()
 
-        if args.only == "sandbox":
-            pass
-        else:
+        if want("capstone"):
             capstone_dir = result_root / "morph_capstone"
             obstacles, paints = arena_geometry()
             capstone_info = {
@@ -186,16 +250,62 @@ def main():
                 _world(cfg, capstone_info, obstacles, paints, (3.3, 0.0), (9.0, 4.6), "Morph verify capstone"),
                 encoding="utf-8")
             worlds.append(capstone_world)
-            capstone_raw = _run(capstone_world, capstone_dir, "morph_capstone", 900, render=True)
+            capstone_raw = _run(capstone_world, capstone_dir, "morph_capstone", 900, render=False)
             capstone = check_capstone(capstone_dir, capstone_raw)
             reports.append(capstone)
             print(json.dumps(capstone, ensure_ascii=False), flush=True)
+            if not capstone["passed"]:
+                return finish()
+
+        if want("hunt"):
+            hunt_dir = result_root / "morph_hunt"
+            hunt_obstacles, hunt_paints = hunt_arena_geometry()
+            hunt_info = {
+                "scenario": "morph_hunt", "duration": 30, "result_dir": str(hunt_dir),
+                "mission": "hunt", "initial_translation": [0.35, 0.0, z],
+                "target": {"path": [[2.6, 0.0], [7.2, 0.0]], "speed": 0.9},
+            }
+            hunt_world = ROOT / "worlds" / f"_morph_verify_hunt_{stamp}.wbt"
+            hunt_world.write_text(
+                _world(cfg, hunt_info, hunt_obstacles, hunt_paints, (2.5, 0.0), (11.0, 7.0),
+                       "Morph verify hunt", capture_net=True),
+                encoding="utf-8")
+            worlds.append(hunt_world)
+            hunt_raw = _run(hunt_world, hunt_dir, "morph_hunt", 300, render=False)
+            hunt = check_hunt(hunt_dir, hunt_raw)
+            hunt["supervisor"] = {k: hunt_raw.get(k) for k in ("max_tilt_deg", "max_speed_m_s", "self_collision", "error")}
+            reports.append(hunt)
+            print(json.dumps(hunt, ensure_ascii=False), flush=True)
+            if not hunt["passed"]:
+                return finish()
+
+        if want("nest"):
+            nest_dir = result_root / "morph_nest"
+            nest_obstacles, nest_paints = hunt_arena_geometry()
+            guard_dir = result_root / "nest_guard"
+            guard = guard_robot("GUARD", 0.35, -1.4, z, guard_dir, cfg)
+            nest_info = {
+                "scenario": "morph_nest", "duration": 32, "result_dir": str(nest_dir),
+                "mission": "hunt", "initial_translation": [0.35, 0.0, z],
+                "target": {"path": [[2.6, 0.0], [7.2, 0.0]], "speed": 0.9},
+            }
+            nest_world = ROOT / "worlds" / f"_morph_verify_nest_{stamp}.wbt"
+            nest_world.write_text(
+                _world(cfg, nest_info, nest_obstacles, nest_paints, (2.5, 0.0), (11.0, 7.0),
+                       "Morph verify nest", extra_robots=[guard], capture_net=True),
+                encoding="utf-8")
+            worlds.append(nest_world)
+            nest_raw = _run(nest_world, nest_dir, "morph_nest", 300, render=False)
+            nest = check_nest(nest_dir, nest_raw)
+            nest["supervisor"] = {k: nest_raw.get(k) for k in ("max_tilt_deg", "max_speed_m_s", "self_collision", "error")}
+            reports.append(nest)
+            print(json.dumps(nest, ensure_ascii=False), flush=True)
+            if not nest["passed"]:
+                return finish()
     finally:
         for path in worlds:
             path.unlink(missing_ok=True)
-    (result_root / "summary.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
-    print(f"Results: {result_root}", flush=True)
-    return 0 if reports and all(item["passed"] for item in reports) else 1
+    return finish()
 
 
 if __name__ == "__main__":

@@ -245,7 +245,7 @@ size_t spider_pack_fault(uint8_t *out, size_t cap, uint16_t seq,
 
 size_t spider_pack_mission(uint8_t *out, size_t cap, uint16_t seq, uint8_t action) {
     uint8_t payload[1];
-    if (action > SPIDER_MISSION_ESTOP) {
+    if (action > SPIDER_MISSION_HUNT) {
         return 0;
     }
     payload[0] = action;
@@ -300,7 +300,7 @@ int spider_decode_mission(const uint8_t *payload, uint16_t length, uint8_t *acti
     if (payload == NULL || action == NULL || length < 1) {
         return 0;
     }
-    if (payload[0] > SPIDER_MISSION_ESTOP) {
+    if (payload[0] > SPIDER_MISSION_HUNT) {
         return 0;
     }
     *action = payload[0];

@@ -41,7 +41,7 @@ void spider_kinematics_default(spider_kinematics_cfg_t *cfg) {
     cfg->ankle_max_rad = 1.3f;
     cfg->wheel_radius_m = 0.020f;
     cfg->wheel_track_m = 0.100f;
-    cfg->wheel_max_rad_s = 50.0f;
+    cfg->wheel_max_rad_s = 80.0f;
     cfg->fold_hip_pitch_rad = -1.25f;
     cfg->fold_knee_pitch_rad = 1.95f;
     cfg->fold_hip_yaw_sweep_rad = 0.25f;

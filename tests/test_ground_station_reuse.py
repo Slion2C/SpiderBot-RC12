@@ -11,7 +11,9 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
-from embedded_protocol import MSG_TELEMETRY_SUMMARY, pack_frame
+from embedded_protocol import (
+    FrameDecoder, MSG_MISSION_CTRL, MSG_TELEMETRY_SUMMARY, decode_mission, pack_frame,
+)
 
 
 def free_port(kind=socket.SOCK_STREAM):
@@ -136,6 +138,54 @@ class GroundStationReuseTests(unittest.TestCase):
             self.assertTrue(resp["ok"])
         finally:
             tx.close()
+            if proc.poll() is None:
+                proc.kill()
+            proc.communicate(timeout=5)
+
+    def test_hunt_command_sends_mission_frame_to_robot(self):
+        rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        rx.bind(("127.0.0.1", 0))
+        robot = rx.getsockname()[1]
+        http = free_port()
+        gcs = free_udp_port()
+        command = [
+            sys.executable, str(ROOT / "tools" / "ground_station.py"),
+            "--no-browser", "--host", "127.0.0.1",
+            "--port", str(http), "--gcs-port", str(gcs), "--robot-port", str(robot),
+        ]
+        proc = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            deadline = time.time() + 8.0
+            while time.time() < deadline and not port_open(http):
+                if proc.poll() is not None:
+                    self.fail(proc.stderr.read().decode("utf-8", "replace"))
+                time.sleep(0.05)
+            self.assertTrue(port_open(http))
+
+            req = Request(
+                f"http://127.0.0.1:{http}/api/command",
+                data=b'{"mission": "hunt"}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            resp = json.loads(urlopen(req, timeout=2).read().decode("utf-8"))
+            self.assertTrue(resp["ok"])
+
+            rx.settimeout(0.2)
+            decoder = FrameDecoder()
+            actions = []
+            deadline = time.time() + 3.0
+            while time.time() < deadline and "hunt" not in actions:
+                try:
+                    datagram, _addr = rx.recvfrom(65535)
+                except socket.timeout:
+                    continue
+                for msg_id, _seq, payload in decoder.feed(datagram):
+                    if msg_id == MSG_MISSION_CTRL:
+                        actions.append(decode_mission(payload))
+            self.assertIn("hunt", actions)
+        finally:
+            rx.close()
             if proc.poll() is None:
                 proc.kill()
             proc.communicate(timeout=5)

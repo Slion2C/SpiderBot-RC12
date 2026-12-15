@@ -25,6 +25,7 @@ from embedded_protocol import (FrameDecoder,pack_frame,camera_chunks,decode_velo
 from embedded_runtime import EmbeddedRuntime
 from vision_beacon import detect_beacon,encode_png
 from capstone_mission import CapstoneMission
+from hunt_mission import HuntMission
 import socket
 
 def _angle_delta(a,b):
@@ -126,6 +127,7 @@ ankles={}
 ankle_sensors={}
 roll_sensors={}
 suspension_sensors={}
+toe_sensors={}
 contacts={}
 walls={}
 for leg in LEGS:
@@ -145,6 +147,10 @@ for leg in LEGS:
         dictionary[leg]=robot.getDevice(leg+suffix)
         dictionary[leg].enable(step)
     if contacts[leg].getType()!=2:raise RuntimeError('Regenerate PROTO: foot sensor must be force-3d')
+    toe=robot.getDevice(leg+'_toe_sensor')
+    if toe is not None:
+        toe.enable(step)
+        toe_sensors[leg]=toe
 actuator=Actuator(cfg,motors,ankles)
 imu=robot.getDevice('imu')
 imu.enable(step)
@@ -187,6 +193,8 @@ tx_seq_cam=1
 queued_morph=None
 queued_morph_until=0.
 cam_id=1
+last_mission_sig=None
+camera_period=int(cfg['camera_period_ms'])
 next_telem=0.
 next_cam=.2
 next_dump=.5
@@ -211,7 +219,11 @@ if all(f'wheel_{n}' in morph_names and f'wheel_{n}_sensor' in morph_names for n 
         if 'terrain_handover_seconds' in overrides:loco.handover=float(overrides['terrain_handover_seconds'])
     morph=MorphController(cfg,morph_cfg)
     runtime=EmbeddedRuntime(morph_cfg)
-    mission=CapstoneMission()
+    hunt_spec=dict(morph_cfg.get('hunt') or {})
+    hunt_spec.setdefault('wheel_max_mps',float(morph_cfg['wheel_max_speed'])*float(morph_cfg['wheel_radius']))
+    hunt_spec.setdefault('wheel_track',float(morph_cfg['wheel_track']))
+    hunt_cam_ms=int(hunt_spec.get('camera_period_ms',64))
+    mission=HuntMission(hunt_spec) if run.get('mission')=='hunt' else CapstoneMission()
     for name in _wheel_legs:
         wheel_motors[name]=morph_names[f'wheel_{name}']
         wheel_motors[name].setPosition(float('inf'))
@@ -223,6 +235,8 @@ if all(f'wheel_{n}' in morph_names and f'wheel_{n}_sensor' in morph_names for n 
     mast_sensor=morph_names['mast_pitch_sensor']
     mast_sensor.enable(step)
     try:
+        if run.get('link', True) is False:
+            raise OSError('link disabled for this instance')
         host=morph_cfg['udp']['host']
         link=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
         if hasattr(socket,'SIO_UDP_CONNRESET'):
@@ -236,7 +250,7 @@ if all(f'wheel_{n}' in morph_names and f'wheel_{n}_sensor' in morph_names for n 
         link=None
         print('Morph UDP disabled: %s'%exc,flush=True)
     morph_active=True
-    print('Morph hardware online. V wheel, H hex, X crawl, G sentry, B wave, K mission.',flush=True)
+    print('Morph hardware online. V wheel, H hex, X crawl, G sentry, B wave, K capstone, L hunt.',flush=True)
 auto=bool(run.get('auto')) or run.get('scenario')=='auto_nav'
 demo=bool(run.get('demo_walk'))
 action_started=False
@@ -314,12 +328,13 @@ while robot.step(step)!=-1:
             if any(command) or ord(' ') in keys:
                 manual_takeover=True
                 if any(command):queued_morph=None
-            if ord('K') in pressed:
+            if ord('K') in pressed or ord('L') in pressed:
                 queued_morph=None
                 if mission.active:mission.abort()
                 else:
                     link_si=None
                     if loco.recovery.state=='SAFE_STOP' and not fault:loco.reset_recovery(estimator if last_snapshot else None)
+                    mission=HuntMission(hunt_spec) if ord('L') in pressed else CapstoneMission()
                     mission.start()
             elif manual_takeover and mission.active:mission.abort()
         if demo:command=[1. if 2<now<498 else 0.,0.,0.]
@@ -376,11 +391,12 @@ while robot.step(step)!=-1:
                                 loco.reset_recovery(estimator if last_snapshot else None)
                 elif msg_id==MSG_MISSION_CTRL:
                     action=decode_mission(payload)
-                    if action=='start':
+                    if action in ('start','hunt'):
                         queued_morph=None
                         link_si=None
                         if loco.recovery.state=='SAFE_STOP' and not fault:
                             loco.reset_recovery(estimator if last_snapshot else None)
+                        mission=HuntMission(hunt_spec) if action=='hunt' else CapstoneMission()
                         mission.start()
                     elif action in ('stop','estop'):
                         queued_morph=None
@@ -401,6 +417,7 @@ while robot.step(step)!=-1:
     qa={k:s.getValue() for k,s in ankle_sensors.items()}
     qr={k:s.getValue() for k,s in roll_sensors.items()}
     suspension={k:s.getValue() for k,s in suspension_sensors.items()}
+    toes={k:s.getValue() for k,s in toe_sensors.items()}
     # R2025a's Python binding returns a C pointer; iteration is unbounded.
     forces={k:s.getValues()[:3] for k,s in contacts.items()}
     # Positive local Z carries the robot; -m*g is a hanging unloaded pad.
@@ -484,11 +501,26 @@ while robot.step(step)!=-1:
             if script_now and 'vx' in script_now:script_vx=float(script_now['vx'])
             if script_now and 'wz' in script_now:script_wz=float(script_now['wz'])
         mission_out=None
-        if run.get('mission')=='auto' and not mission.started and now>1 and last_gate['contacts']>=4 and not fault:
+        if run.get('mission') in ('auto','hunt') and not mission.started and now>1 and last_gate['contacts']>=4 and not fault:
             mission.start()
         if mission.active and not fault:
-            mission_out=mission.update(dt,state.position[0],morph.mode,morph.busy,bool(beacon and beacon.get('detected')))
+            mission_out=mission.update(dt,state.position[0],morph.mode,morph.busy,
+                                       bool(beacon and beacon.get('detected')),beacon=beacon,
+                                       range_m=range_values.get('front'))
             if mission_out.get('morph') and not keys_drive:morph.request(mission_out['morph'],last_gate)
+        sprint=bool(mission_out and mission_out.get('sprint'))
+        if morph_active:
+            override=float(hunt_spec.get('sprint_accel_rad_s2',90.0)) if sprint else None
+            if override!=morph.wheel_accel_override:
+                morph.wheel_accel_override=override
+                accel=override if override is not None else float(morph.morph['wheel_accel'])
+                for motor in wheel_motors.values():motor.setAcceleration(accel)
+        mission_sig=(mission.kind,mission.phase)
+        if mission_sig!=last_mission_sig:
+            last_mission_sig=mission_sig
+            if run.get('scenario','interactive')=='interactive' and not run.get('duration') and not run.get('timeline'):
+                try:emitter.send(json.dumps({'mission_kind':mission.kind,'mission_phase':mission.phase}).encode())
+                except Exception:pass
         si_vx=si_vy=si_wz=0.
         sourced=False
         cmd_source='IDLE'
@@ -658,7 +690,11 @@ while robot.step(step)!=-1:
     if pending_action and now>=1.0 and state.confident and sum(state.contacts.values())>=4:
         if loco.request_action(pending_action):action_started=True;pending_action=None
         elif now>3:pending_action=None
-    if image_data is None or now-camera_last>=cfg['camera_period_ms']/1000.:
+    hunt_camera=mission.kind=='hunt' and mission.active
+    cam_ms=hunt_cam_ms if hunt_camera else int(cfg['camera_period_ms'])
+    if cam_ms!=camera_period:
+        camera.enable(cam_ms);camera_period=cam_ms
+    if image_data is None or now-camera_last>=camera_period/1000.:
         fresh=camera.getImage()
         if fresh:
             image_data=fresh
@@ -666,7 +702,7 @@ while robot.step(step)!=-1:
             if morph_active:
                 beacon=detect_beacon(fresh,camera.getWidth(),camera.getHeight())
         camera_last=now
-    led.set(3 if fault or loco.recovery.state=='SAFE_STOP' else (2 if auto else 1))
+    led.set(3 if fault or loco.recovery.state=='SAFE_STOP' else (2 if auto or (mission.kind=='hunt' and getattr(mission,'captured',False)) else 1))
     dq={leg:[(q[leg][i]-last_q[leg][i])/dt if last_q else 0. for i in range(3)] for leg in LEGS}
     last_q={k:v[:] for k,v in q.items()}
     support=[state.feet[k] for k in LEGS if state.contacts[k] and k not in loco.swings]
@@ -738,15 +774,25 @@ while robot.step(step)!=-1:
         if need_supervisor_telem:
             message.update(morph_mode=morph.mode,morph_phase=morph.phase,morph_busy=morph.busy,
                            morph_reject=morph.reject_reason,wheel_omega=morph.wheel_omega,
-                           beacon=beacon,mission_phase=mission.phase,embedded=embedded)
-        if run.get('morph_script') or run.get('mission')=='auto' or mission.started:
+                           beacon=beacon,mission_phase=mission.phase,mission_kind=mission.kind,
+                           hunt={'captured':bool(getattr(mission,'captured',False)),
+                                 'locked':bool(getattr(mission,'locked',False))},
+                           target_range=(round(float(mission.range_m),3)
+                                         if getattr(mission,'range_m',None) is not None else 0.0),
+                           camera_period_ms=int(camera_period),embedded=embedded)
+        if run.get('morph_script') or run.get('mission') in ('auto','hunt') or mission.started:
             if now>=next_dump:
                 (capture_dir/'morph-status.json').write_text(json.dumps({
                     'time':now,'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
-                    'modes_seen':sorted(modes_seen),'mission':mission.phase,'beacon':beacon,
+                    'modes_seen':sorted(modes_seen),'mission':mission.phase,'mission_kind':mission.kind,
+                    'hunt':{'captured':bool(getattr(mission,'captured',False)),
+                            'locked':bool(getattr(mission,'locked',False))},
+                    'target_range':(round(float(mission.range_m),3)
+                                    if getattr(mission,'range_m',None) is not None else None),
+                    'camera_period_ms':int(camera_period),'toes':toes,'beacon':beacon,
                     'position':state.position,'reject':morph.reject_reason}),encoding='utf-8')
                 next_dump=now+.5
-    if need_supervisor_telem:
+    if need_supervisor_telem and not run.get('no_emitter'):
         emitter.send(json.dumps(message).encode())
     if morph_active and link is not None:
         try:
@@ -755,7 +801,13 @@ while robot.step(step)!=-1:
                          if isinstance(drive_command,MotionCommand)
                          else [drive_command[0],drive_command[1],drive_command[2] if len(drive_command)>2 else 0.])
                 telem={'t':round(now,3),'mode':morph.mode,'phase':morph.phase,'busy':morph.busy,
-                       'mission':mission.phase,'cmd_source':cmd_source,
+                       'mission':mission.phase,'mission_kind':mission.kind,
+                       'hunt':{'captured':bool(getattr(mission,'captured',False)),
+                               'locked':bool(getattr(mission,'locked',False))},
+                       'target_range':(round(float(mission.range_m),3)
+                                       if getattr(mission,'range_m',None) is not None else 0.0),
+                       'camera_period_ms':int(camera_period),'toes':{k:round(v,4) for k,v in toes.items()},
+                       'cmd_source':cmd_source,
                        'gait':loco.scheduler.mode,'terrain_active':bool(loco.terrain),
                        'sentry_state':morph.sentry_state,
                        'gimbal_rpy':[round(math.degrees(v),1) for v in morph.rpy_offset],

@@ -116,7 +116,7 @@ static void apply_command(const spider_command_t *cmd, double now_s) {
         break;
     case SPIDER_MSG_MISSION_CTRL:
         if (spider_decode_mission(cmd->payload, cmd->length, &action)
-            && action != SPIDER_MISSION_START) {
+            && action != SPIDER_MISSION_START && action != SPIDER_MISSION_HUNT) {
             g_cmd_vel[0] = 0.0f;
             g_cmd_vel[1] = 0.0f;
             g_cmd_vel[2] = 0.0f;

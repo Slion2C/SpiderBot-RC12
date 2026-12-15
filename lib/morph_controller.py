@@ -48,6 +48,7 @@ class MorphController:
         self.xy_offset = (0.0, 0.0)
         self.freeze_velocity = False
         self.speed_cap = None
+        self.wheel_accel_override = None
         self.gait_edge = None
         self.wheel_omega = {name: 0.0 for name in WHEELS}
         self._wheel_now = {name: 0.0 for name in WHEELS}
@@ -523,7 +524,8 @@ class MorphController:
         driving = self.mode == "WHEEL_ROVER" and self.phase == "IDLE" and not self.busy
         left, right = self.differential(vx, wz) if driving else (0.0, 0.0)
         target = {"FL": left, "RL": left, "FR": right, "RR": right}
-        accel = float(self.morph["wheel_accel"]) * dt
+        accel = float(self.wheel_accel_override if self.wheel_accel_override is not None
+                      else self.morph["wheel_accel"]) * dt
         for name in WHEELS:
             delta = target[name] - self._wheel_now[name]
             if delta > accel:

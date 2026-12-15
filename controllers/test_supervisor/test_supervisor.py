@@ -60,14 +60,109 @@ scenario = run.get("scenario", "interactive")
 step = int(robot.getBasicTimeStep())
 if scenario == "interactive" and not run.get("duration") and not run.get("timeline"):
     # Pure interactive GUI session: skip 125 Hz contact-tree IPC and 300-col CSV
-    # disk logging so Webots maintains 1.00x real-time simulation speed.
-    while robot.step(step * 32) != -1:
-        pass
+    # disk logging so Webots keeps real time; still animate the hunt target and
+    # capture net from the mission phase-change messages emitted by the robot.
+    import math as _math
+    _net = robot.getFromDef("CAPTURE_NET")
+    _target = robot.getFromDef("TARGET")
+    _beacon = robot.getFromDef("BEACON")
+    _tcfg = run.get("target") or {}
+    _tpath = _tcfg.get("path") or []
+    _tspeed = float(_tcfg.get("speed", 0.0))
+    _total = sum(_math.dist(_tpath[i], _tpath[i + 1]) for i in range(len(_tpath) - 1)) if len(_tpath) > 1 else 0.0
+
+    def _tp(s):
+        if not _tpath:
+            return None
+        if len(_tpath) == 1 or _total <= 0.0:
+            return _tpath[0]
+        s = max(0.0, min(_total, s))
+        acc = 0.0
+        for i in range(len(_tpath) - 1):
+            seg = _math.dist(_tpath[i], _tpath[i + 1])
+            if acc + seg >= s or i == len(_tpath) - 2:
+                u = 0.0 if seg < 1e-9 else max(0.0, min(1.0, (s - acc) / seg))
+                return [_tpath[i][0] + (_tpath[i + 1][0] - _tpath[i][0]) * u,
+                        _tpath[i][1] + (_tpath[i + 1][1] - _tpath[i][1]) * u]
+            acc += seg
+        return _tpath[-1]
+
+    _rcv = robot.getDevice("telemetry_receiver")
+    _rcv.enable(step)
+    _phase = None
+    _kind = None
+    _ts = 0.0
+    _tdir = 1.0
+    _dt = step * 4 / 1000.0
+    while robot.step(step * 4) != -1:
+        while _rcv.getQueueLength():
+            try:
+                _msg = json.loads(_rcv.getString())
+            except Exception:
+                _msg = {}
+            _rcv.nextPacket()
+            if "mission_phase" in _msg:
+                _phase = _msg.get("mission_phase")
+            if "mission_kind" in _msg:
+                _kind = _msg.get("mission_kind")
+        if _target is not None and _tpath:
+            if _phase == "SCAN":
+                _ts = 0.0
+                _tdir = 1.0
+            elif _phase == "CHASE" and _kind == "hunt":
+                _ts += _tdir * _tspeed * _dt
+                guard = 0
+                while _total > 0 and (_ts > _total or _ts < 0) and guard < 8:
+                    if _ts > _total:
+                        _ts = 2 * _total - _ts
+                        _tdir = -1.0
+                    if _ts < 0:
+                        _ts = -_ts
+                        _tdir = 1.0
+                    guard += 1
+            _p = _tp(_ts)
+            _target.getField("translation").setSFVec3f([_p[0], _p[1], 0.23])
+        if _net is not None:
+            if _kind == "hunt" and _phase in ("CAPTURE", "HOLD", "DONE") and (_target is not None or _beacon is not None):
+                _node = _target if _target is not None else _beacon
+                _p = _node.getPosition()
+                _net.getField("translation").setSFVec3f([_p[0], _p[1], 0.21])
+            else:
+                _net.getField("translation").setSFVec3f([0.0, 0.0, -2.0])
     raise SystemExit(0)
 node = robot.getFromDef("SPIDER")
 emitter = robot.getDevice("command_emitter")
 receiver = robot.getDevice("telemetry_receiver")
 receiver.enable(step)
+target_node = robot.getFromDef("TARGET")
+beacon_node = robot.getFromDef("BEACON")
+net_node = robot.getFromDef("CAPTURE_NET")
+_target_cfg = run.get("target") or {}
+target_path = _target_cfg.get("path") or []
+target_speed = float(_target_cfg.get("speed", 0.0))
+target_total = (sum(math.dist(target_path[i], target_path[i + 1]) for i in range(len(target_path) - 1))
+                if len(target_path) > 1 else 0.0)
+target_s = 0.0
+target_dir = 1.0
+
+
+def _path_point(path, s, total):
+    if not path:
+        return None
+    if len(path) == 1 or total <= 0.0:
+        return path[0]
+    s = max(0.0, min(total, s))
+    acc = 0.0
+    for i in range(len(path) - 1):
+        seg = math.dist(path[i], path[i + 1])
+        if acc + seg >= s or i == len(path) - 2:
+            u = 0.0 if seg < 1e-9 else max(0.0, min(1.0, (s - acc) / seg))
+            return [path[i][0] + (path[i + 1][0] - path[i][0]) * u,
+                    path[i][1] + (path[i + 1][1] - path[i][1]) * u]
+        acc += seg
+    return path[-1]
+
+
 nodes = {leg:node.getFromProtoDef(leg+"_FOOT") for leg in LEGS}
 node.enableContactPointsTracking(step,True)
 result_dir = Path(run.get("result_dir", str(ROOT/"results"/"interactive")))
@@ -89,6 +184,9 @@ fields += ['period_s','period_scale','swing_duration_s','settling_s','due_delta_
 fields += ['min_footprint_x_m']
 fields += ['gait_switches','stale_depth_rejections','anchor_repairs']+[k+'_map_coverage' for k in LEGS]
 fields += ['aux_depth_active','aux_depth_frames']
+fields += ['mission_phase','mission_kind','target_x','target_y','camera_period_ms','net_placed']
+fields += ['morph_mode','morph_phase','morph_busy','morph_reject']
+fields += ['beacon_detected','beacon_cx','beacon_area']
 fields += ['truth_vx','truth_vy','truth_vz','estimated_vx','estimated_vy','estimated_vz',
            'target_speed_m_s','speed_scale','speed_limit_reason','speed_failed_cycles','controller_wall_ms',
            'action_name','action_result','action_failure','torque_saturated','suspension_stop']
@@ -180,6 +278,34 @@ while robot.step(step) != -1:
         robot.simulationQuit(1)
         break
     if packet:
+        hunt_phase=packet.get('mission_phase') or ''
+        hunt_kind=packet.get('mission_kind') or ''
+        if target_node is not None and target_path:
+            if hunt_phase=='SCAN':
+                target_s=0.0
+                target_dir=1.0
+            elif hunt_phase=='CHASE' and hunt_kind=='hunt':
+                target_s+=target_dir*target_speed*(step/1000.0)
+                guard=0
+                while target_total>0 and (target_s>target_total or target_s<0) and guard<8:
+                    if target_s>target_total:
+                        target_s=2*target_total-target_s
+                        target_dir=-1.0
+                    if target_s<0:
+                        target_s=-target_s
+                        target_dir=1.0
+                    guard+=1
+            tp=_path_point(target_path,target_s,target_total)
+            target_node.getField('translation').setSFVec3f([tp[0],tp[1],0.23])
+        net_placed=False
+        if net_node is not None:
+            if hunt_kind=='hunt' and hunt_phase in ('CAPTURE','HOLD','DONE') and (target_node is not None or beacon_node is not None):
+                anchor=target_node if target_node is not None else beacon_node
+                tp=anchor.getPosition()
+                net_node.getField('translation').setSFVec3f([tp[0],tp[1],0.21])
+                net_placed=True
+            else:
+                net_node.getField('translation').setSFVec3f([0.0,0.0,-2.0])
         pos = node.getPosition()
         m = node.getOrientation()
         yaw = math.atan2(m[3],m[0])
@@ -207,8 +333,9 @@ while robot.step(step) != -1:
                 contact_inventory[str(p.node_id)]={'type':linked.getTypeName() if linked else '',
                     'name':linked.getField('name').getSFString() if linked and linked.getField('name') else '',
                     'point':list(p.point),'time':now}
+        foot_names={f'{leg}_{part}' for leg in LEGS for part in ('foot_contact','toe')}
         foot_ids={int(identifier):entry['name'][:2] for identifier,entry in contact_inventory.items()
-                  if entry['name'] in {leg+'_foot_contact' for leg in LEGS}}
+                  if entry['name'] in foot_names}
         foot_positions = {leg:n.getPosition() for leg,n in nodes.items()}
         sole_positions={}
         penetration=0.
@@ -266,6 +393,21 @@ while robot.step(step) != -1:
                "avoidance_turns":packet.get('avoidance_turns',0),"camera_ready":packet.get('camera_ready',False),
                "camera_dynamic_range":packet.get('camera_dynamic_range',0),
                "obstacle_contact":int(obstacle_contact),"min_obstacle_clearance_m":clearance}
+        tpos=target_node.getPosition() if target_node is not None else [0.,0.,0.]
+        row["mission_phase"]=hunt_phase
+        row["mission_kind"]=hunt_kind
+        row["target_x"]=tpos[0]
+        row["target_y"]=tpos[1]
+        row["camera_period_ms"]=packet.get('camera_period_ms',0)
+        row["net_placed"]=int(net_placed)
+        row["morph_mode"]=packet.get('morph_mode','')
+        row["morph_phase"]=packet.get('morph_phase','')
+        row["morph_busy"]=int(bool(packet.get('morph_busy',False)))
+        row["morph_reject"]=packet.get('morph_reject','')
+        _bk=packet.get('beacon') or {}
+        row["beacon_detected"]=int(bool(_bk.get('detected')))
+        row["beacon_cx"]=_bk.get('cx_norm',0.0)
+        row["beacon_area"]=_bk.get('area_ratio',0.0)
         row.update(geometry_penetration_m=penetration,raw_joint_error_deg=max(raw_errors),swing_legs=','.join(packet.get('swing_legs',[])),
                    bottom_contact=int(kind in ('terrain_deep_gap','terrain_course') and any(p[2]<-.14 for p in ground_points)),min_footprint_x_m=min_footprint_x)
         for k in ('terrain_mode','terrain_steps','terrain_blocked','depth_frames','planned_body_z'):row[k]=packet.get(k,'')
@@ -352,6 +494,15 @@ while robot.step(step) != -1:
         measured=[r for r in rows if r["time"]>=1.0] or rows
         tilt=max((max(abs(r["roll_deg"]),abs(r["pitch_deg"])) for r in measured),default=0.)
         speed=max((math.hypot(r.get("truth_vx",0.),r.get("truth_vy",0.)) for r in measured),default=0.)
+        guards=[]
+        for gname in ("GUARD","GUARD2"):
+            gnode=robot.getFromDef(gname)
+            if gnode is None:continue
+            gp=gnode.getPosition()
+            gm=gnode.getOrientation()
+            gtilt=math.degrees(math.acos(max(-1.0,min(1.0,gm[8]))))
+            guards.append({"name":gname,"x":gp[0],"y":gp[1],"z":gp[2],"tilt_deg":gtilt})
+        net_placed=bool(net_node is not None and net_node.getPosition()[2]>-1.0)
         result={"scenario":scenario,"morph_verify":True,
                 "max_tilt_deg":tilt,"max_speed_m_s":speed,
                 "self_collision":any(r["self_collision"] for r in measured),
@@ -359,7 +510,8 @@ while robot.step(step) != -1:
                 "end_y_m":measured[-1]["y"] if measured else 0.,
                 "min_z_m":min((r["z"] for r in measured),default=0.),
                 "faults":sorted({r["fault"] for r in measured if r["fault"]}),
-                "samples":len(measured)}
+                "samples":len(measured),"guards":guards,"net_placed":net_placed,
+                "collision_samples":collision_samples[:10]}
         (result_dir/f"{scenario}.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
         print("SPIDER_RESULT "+json.dumps(result),flush=True)
         robot.simulationQuit(0)

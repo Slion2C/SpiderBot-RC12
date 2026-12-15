@@ -172,6 +172,10 @@ const missionBtn = document.createElement("button");
 missionBtn.innerHTML = `自动答辩剧本<kbd>K</kbd>`;
 missionBtn.onclick = () => { cancelTap(); post({mission: "start"}); };
 modes.appendChild(missionBtn);
+const huntBtn = document.createElement("button");
+huntBtn.innerHTML = `巡猎蜘蛛<kbd>L</kbd>`;
+huntBtn.onclick = () => { cancelTap(); post({mission: "hunt"}); };
+modes.appendChild(huntBtn);
 const stopBtn = document.createElement("button");
 stopBtn.innerHTML = `急停<kbd>Space</kbd>`;
 stopBtn.className = "stop";
@@ -306,6 +310,10 @@ window.addEventListener("keydown", event => {
     post({mission: "start"});
     return;
   }
+  if (!event.repeat && key === "l") {
+    post({mission: "hunt"});
+    return;
+  }
   if (!keys[key] || event.repeat) return;
   held.add(key);
   post({vel: velFromKeys()});
@@ -422,7 +430,9 @@ async function tick() {
     btn.classList.toggle("active", state.mode === name);
     btn.classList.toggle("busy", state.mode === name && Boolean(state.busy));
   });
-  missionBtn.classList.toggle("active", Boolean(state.mission && state.mission !== "IDLE" && state.mission !== "DONE" && state.mission !== "ABORTED"));
+  const missionActive = Boolean(state.mission && state.mission !== "IDLE" && state.mission !== "DONE" && state.mission !== "ABORTED");
+  missionBtn.classList.toggle("active", missionActive && state.mission_kind !== "hunt");
+  huntBtn.classList.toggle("active", missionActive && state.mission_kind === "hunt");
 
   const activeFaults = new Set(embedded.faults || []);
   Object.entries(faultButtons).forEach(([name, btn]) => {
@@ -436,8 +446,18 @@ async function tick() {
   const sentryLabels = {LOCKED: "闭环锁定", MANUAL: "手动指向", SCANNING: "巡逻扫描", ENTERING: "进入中", EXITING: "退出中"};
   const sentryTxt = state.mode === "SENTRY_GIMBAL" && state.sentry_state ? ` · 云台:${sentryLabels[state.sentry_state] || state.sentry_state}` : "";
   const recTxt = state.recovery && state.recovery !== "WALK" ? ` · 步态恢复:${state.recovery}` : "";
+  const huntPhaseLabels = {SCAN: "搜索", CHASE: "追猎", CAPTURE: "捕网", HOLD: "锁定", DONE: "完成", ABORTED: "中止"};
+  let missionTxt = `剧本 ${state.mission || "—"}`;
+  if (state.mission_kind === "hunt") {
+    const huntPhase = state.mission || "—";
+    missionTxt = `巡猎 ${huntPhaseLabels[huntPhase] || huntPhase}`;
+    const range = Number(state.target_range);
+    if (state.target_range != null && Number.isFinite(range) && range > 0) {
+      missionTxt += ` · 靶距 ${range.toFixed(2)} m`;
+    }
+  }
   document.getElementById("mode").textContent =
-    `形态 ${state.mode || "—"} (${state.phase || "—"})${queueTxt}${gaitTxt}${sentryTxt} · 剧本 ${state.mission || "—"} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]${recTxt}`;
+    `形态 ${state.mode || "—"} (${state.phase || "—"})${queueTxt}${gaitTxt}${sentryTxt} · ${missionTxt} · 指令 [${cmdVel.map(v => Number(v).toFixed(2)).join(", ")}]${recTxt}`;
 
   const beacon = state.beacon || {};
   document.getElementById("beacon").textContent = beacon.detected
