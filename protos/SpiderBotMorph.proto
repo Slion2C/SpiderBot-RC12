@@ -19,6 +19,14 @@ PROTO SpiderBotMorph [
         geometry IndexedFaceSet { coord Coordinate { point [ -0.061 -0.05 -0.009, 0.061 -0.05 -0.009, 0.075 -0.036 -0.009, 0.075 0.036 -0.009, 0.061 0.05 -0.009, -0.061 0.05 -0.009, -0.075 0.036 -0.009, -0.075 -0.036 -0.009, -0.061 -0.05 0.009, 0.061 -0.05 0.009, 0.075 -0.036 0.009, 0.075 0.036 0.009, 0.061 0.05 0.009, -0.061 0.05 0.009, -0.075 0.036 0.009, -0.075 -0.036 0.009 ] } coordIndex [ 7 6 5 4 3 2 1 0 -1, 8 9 10 11 12 13 14 15 -1, 0 1 9 8 -1, 1 2 10 9 -1, 2 3 11 10 -1, 3 4 12 11 -1, 4 5 13 12 -1, 5 6 14 13 -1, 6 7 15 14 -1, 7 0 8 15 -1 ] } } ] }
       Pose { translation 0.09 0 0.03 rotation 0 0 1 0 children [
       Shape { appearance PBRAppearance { baseColor .12 .16 .18 roughness 0.7 metalness 0.2 } geometry Box { size 0.035 0.07 0.03 } } ] }
+      Pose { translation -0.015 0 0.0385 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .05 .08 .10 roughness 0.7 metalness 0.2 } geometry Box { size 0.13 0.06 0.003 } } ] }
+      Pose { translation -0.06 0 0.041 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .06 .42 .50 roughness 0.7 metalness 0.2 } geometry Box { size 0.012 0.012 0.002 } } ] }
+      Pose { translation -0.015 0 0.041 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .06 .42 .50 roughness 0.7 metalness 0.2 } geometry Box { size 0.012 0.012 0.002 } } ] }
+      Pose { translation 0.03 0 0.041 rotation 0 0 1 0 children [
+      Shape { appearance PBRAppearance { baseColor .06 .42 .50 roughness 0.7 metalness 0.2 } geometry Box { size 0.012 0.012 0.002 } } ] }
       Pose { translation 0 0 -0.024 rotation 0 0 1 0 children [
       Shape { appearance PBRAppearance { baseColor .18 .20 .22 roughness 0.7 metalness 0.2 } geometry Box { size 0.14 0.068 0.016 } } ] }
       Pose { translation -0.02 0.047 0.03 rotation 0 0 1 0 children [
@@ -57,10 +65,6 @@ PROTO SpiderBotMorph [
       ]
       endPoint Solid { translation -0.03 0.0 0.055 name "sensor_mast" contactMaterial "robot"
         children [
-          Pose { translation 0.015 0 0.07425 rotation 0 0 1 0 children [
-      Shape { appearance PBRAppearance { baseColor .16 .22 .24 roughness 0.7 metalness 0.2 } geometry Box { size 0.016 0.016 0.15 } } ] }
-          Pose { translation 0.03 0 0.175 rotation 0 0 1 0 children [
-      Shape { appearance PBRAppearance { baseColor .22 .30 .32 roughness 0.7 metalness 0.2 } geometry Box { size 0.04 0.03 0.012 } } ] }
           RangeFinder { name "ground_depth" translation 0.03 0 0.165
             rotation 0 1 0 1.57079632679 fieldOfView 2.0
             width 128 height 128 minRange 0.03 maxRange 0.8 near 0.005 }
@@ -71,9 +75,7 @@ PROTO SpiderBotMorph [
             rotation 0 1 0 1.57079632679 fieldOfView 2.0
             width 96 height 96 minRange 0.03 maxRange 0.8 near 0.005 }
         ]
-        # The boom is 165 mm and the hinge stops at -1.45 rad, so a full-length
-        # box still rises through the 175 mm arch. This short collar is the
-        # physical mast; the visual boom has no collision.
+        # Only the short collar is a physical mast; the sensor bar has no collision.
         boundingObject Pose { translation 0.01 0 0.028 children [ Box { size 0.016 0.016 0.046 } ] }
         physics Physics { density -1 mass %<= fields.massScale.value * 0.06 >% }
       }

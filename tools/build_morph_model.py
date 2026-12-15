@@ -52,10 +52,13 @@ def _wheel(name, anchor, morph):
 def _mast(cfg, morph):
     hx, hy, hz = morph["mast_anchor"]
     lo, hi = morph["mast_limits"]
-    # At mast angle 0 the depth cameras land on the RC12 mast coordinates.
-    cam_z = cfg["depth_mast_height"] - hz
+    # Depth range finders keep their calibrated 0.22 m height so elevation-map
+    # coverage is unchanged; the visual is a flush sensor panel on the body top
+    # (added in build_proto) instead of a tall mast boom.
+    mast_h = float(cfg["depth_mast_height"])
+    cam_z = mast_h - hz
     cam_x = -hx
-    aux = cfg.get("aux_depth_offset", 0.12)
+    aux = float(cfg.get("aux_depth_offset", 0.12))
     aux_size = cfg.get("aux_depth_size", 96)
     return f'''
     HingeJoint {{
@@ -68,8 +71,6 @@ def _mast(cfg, morph):
       ]
       endPoint Solid {{ translation {hx} {hy} {hz} name "sensor_mast" contactMaterial "robot"
         children [
-          {box([0.016, 0.016, 0.15], [cam_x * 0.5, 0, cam_z * 0.45], ".16 .22 .24")}
-          {box([0.04, 0.03, 0.012], [cam_x, 0, cam_z + 0.01], ".22 .30 .32")}
           RangeFinder {{ name "ground_depth" translation {cam_x} 0 {cam_z}
             rotation 0 1 0 1.57079632679 fieldOfView {cfg["depth_fov"]}
             width {cfg["depth_size"]} height {cfg["depth_size"]} minRange 0.03 maxRange 0.8 near 0.005 }}
@@ -80,9 +81,7 @@ def _mast(cfg, morph):
             rotation 0 1 0 1.57079632679 fieldOfView {cfg["depth_fov"]}
             width {aux_size} height {aux_size} minRange 0.03 maxRange 0.8 near 0.005 }}
         ]
-        # The boom is 165 mm and the hinge stops at -1.45 rad, so a full-length
-        # box still rises through the 175 mm arch. This short collar is the
-        # physical mast; the visual boom has no collision.
+        # Only the short collar is a physical mast; the sensor bar has no collision.
         boundingObject Pose {{ translation 0.01 0 0.028 children [ Box {{ size 0.016 0.016 0.046 }} ] }}
         physics {physics(0.06)}
       }}
@@ -133,6 +132,10 @@ PROTO SpiderBotMorph [
       Pose {{ translation -0.015 0 0.028 children [ Shape {{ appearance {appearance(".27 .34 .31")}
         geometry {armor_geometry(0.15, 0.10, 0.018, 0.014)} }} ] }}
       {box([0.035, 0.07, 0.03], [0.09, 0, 0.03], ".12 .16 .18")}
+      {box([0.13, 0.06, 0.003], [-0.015, 0, 0.0385], ".05 .08 .10")}
+      {box([0.012, 0.012, 0.002], [-0.060, 0, 0.041], ".06 .42 .50")}
+      {box([0.012, 0.012, 0.002], [-0.015, 0, 0.041], ".06 .42 .50")}
+      {box([0.012, 0.012, 0.002], [0.030, 0, 0.041], ".06 .42 .50")}
       {box(axle["size"], axle["center"], ".18 .20 .22")}
       {box([0.10, 0.008, 0.006], [-0.02, 0.047, 0.03], ".08 .55 .59")}
       {box([0.10, 0.008, 0.006], [-0.02, -0.047, 0.03], ".08 .55 .59")}
@@ -267,3 +270,4 @@ if __name__ == "__main__":
     print(f"Wrote {proto}")
     for path in worlds:
         print(f"Wrote {path}")
+
