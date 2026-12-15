@@ -289,7 +289,7 @@ class HuntMissionTest(unittest.TestCase):
             self.assertEqual(out["phase"], "CHASE")
             self.assertIsNone(out["morph"])
             self.assertTrue(out["sprint"])
-            self.assertAlmostEqual(out["vx"], 0.6 * 1.4, places=6)
+            self.assertAlmostEqual(out["vx"], 0.25 * 1.4, places=6)
             self.assertAlmostEqual(out["wz"], steering, places=6)
         self.assertLess(mission.lost_t, mission.lost_grace_s)
         self.assertFalse(mission.captured)
@@ -314,7 +314,7 @@ class HuntMissionTest(unittest.TestCase):
         self.assertEqual(mission.last_wz, 0.0)
         out = self.tick(mission, mode="WHEEL_ROVER")
         self.assertEqual(out["phase"], "CHASE")
-        self.assertAlmostEqual(out["vx"], 0.6 * 1.4, places=6)
+        self.assertAlmostEqual(out["vx"], 0.25 * 1.4, places=6)
         self.assertAlmostEqual(out["wz"], 0.0, places=6)
 
     def test_capture_commits_and_finishes(self):
@@ -480,3 +480,4 @@ class HuntMissionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

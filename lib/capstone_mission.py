@@ -56,10 +56,15 @@ class CapstoneMission:
             else:
                 return self._drive("STEALTH_CRAWL", morph_mode, morph_busy, 0.14, 0.0)
         if self.phase == "S3_TERRAIN_CLIMB":
-            # Odometry runs ~0.18 m ahead of truth on the new split-toe feet, so 4.96
-            # puts the sentry post back at world x~5.13 (same physical spot as the
-            # validated 4.78 run) while the terrain still ends at world x=5.16.
-            if x >= 4.96 and morph_mode == "HEXAPOD_WALK" and not morph_busy:
+            # Stop for the sentry post by the *measured* beacon distance, not by
+            # odometry: the interactive run reads ~0.2 m ahead of the headless one,
+            # and an odometry trigger parked the robot on the last step (x~4.95).
+            # The front range sensor is at body x+0.127 and the beacon face is at
+            # 6.10, so range <= 0.57 puts the body at world x~5.40, fully on the
+            # carpet and 0.75 m from the beacon. x>=5.65 is only a fallback for a
+            # lost range/detection.
+            on_post = (range_m is not None and range_m <= 0.57 and beacon_detected)
+            if morph_mode == "HEXAPOD_WALK" and not morph_busy and (on_post or x >= 5.65):
                 self.phase = "S4_SENTRY_SEARCH"
             else:
                 out = self._drive("HEXAPOD_WALK", morph_mode, morph_busy, 0.088, 0.0)

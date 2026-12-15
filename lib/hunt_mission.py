@@ -127,8 +127,11 @@ class HuntMission:
                 candidate = float(range_m)
             except (TypeError, ValueError, OverflowError):
                 candidate = None
+            # A reading pinned at the sensor's maximum is "nothing on the beam"
+            # (e.g. the target is off-axis), not a 1.5 m target: fall back to the
+            # camera area estimate so close-range slowdown/capture still work.
             if candidate is not None and math.isfinite(candidate) \
-                    and self.range_min_m <= candidate <= self.range_max_m:
+                    and self.range_min_m <= candidate < self.range_max_m - 0.02:
                 return candidate
         if area > 1e-5:
             return math.sqrt(self.area_coeff / area)
@@ -156,10 +159,14 @@ class HuntMission:
                 self.capture_t = 0.0
                 return self._out(0.0, 0.0, "HEXAPOD_WALK")
             steering = 0.0 if self.last_wz is None else self.last_wz
-            return self._out(0.6 * self.chase_speed, steering, None)
+            return self._out(0.25 * self.chase_speed, steering, None)
         self.lost_t = 0.0
         wz = _limit(-self.turn_gain * cx, self.turn_limit)
         factor = clamp(1.0 - 0.6 * abs(cx), self.speed_floor, 1.0)
+        # Ease off when very close so a zig-zagging target is not overrun while
+        # the camera/centroid is still catching up.
+        if self.range_m is not None:
+            factor *= clamp((self.range_m - 0.75) / 0.50, 0.30, 1.0)
         vx_des = self.chase_speed * factor
         vx = max(0.0, min(vx_des, self.wheel_max_mps - abs(wz) * self.wheel_track / 2.0 - 0.03))
         self.last_wz = wz

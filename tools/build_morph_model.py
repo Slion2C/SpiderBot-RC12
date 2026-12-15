@@ -288,15 +288,18 @@ def arena_geometry():
     obstacles = []
     paints = []
     paints.append(_paint([1.2, 0, 0.002], [2.4, 1.6, 0.001], ".28 .36 .40"))
-    paints.append(_paint([2.4, 0, 0.002], [0.9, 1.4, 0.001], ".42 .28 .12"))
+    paints.append(_paint([2.325, 0, 0.002], [0.65, 1.4, 0.001], ".42 .28 .12"))
     paints.append(_paint([4.3, 0, 0.002], [1.8, 1.6, 0.001], ".30 .33 .28"))
     paints.append(_paint([5.9, 0, 0.002], [1.4, 1.6, 0.001], ".38 .22 .22"))
-    # 175 mm arch over x=2.00..2.80. The crawl must finish and stand on the
-    # flat before the first step face at x=3.54; a longer lintel left the
-    # front feet against that face while the rear was still underneath.
-    obstacles.append(_solid("ARCH_L", [2.40, 0.46, 0.20], [0.80, 0.12, 0.40], ".45 .32 .18"))
-    obstacles.append(_solid("ARCH_R", [2.40, -0.46, 0.20], [0.80, 0.12, 0.40], ".45 .32 .18"))
-    obstacles.append(_solid("ARCH_TOP", [2.40, 0.0, 0.205], [0.80, 1.04, 0.06], ".55 .36 .16"))
+    # 175 mm arch over x=2.00..2.65. The crawl finishes at odometry 2.85
+    # (world x~3.00..3.10), and the rear feet trail the body by ~0.13 m. A
+    # 0.80 m lintel (to x=2.80) left the rear leg under the slab when the
+    # robot unfolded; the 0.65 m lintel clears it for both the headless and
+    # the interactive run (whose odometry differs by ~0.1 m). The first step
+    # face stays at x=3.54.
+    obstacles.append(_solid("ARCH_L", [2.325, 0.46, 0.20], [0.65, 0.12, 0.40], ".45 .32 .18"))
+    obstacles.append(_solid("ARCH_R", [2.325, -0.46, 0.20], [0.65, 0.12, 0.40], ".45 .32 .18"))
+    obstacles.append(_solid("ARCH_TOP", [2.325, 0.0, 0.205], [0.65, 1.04, 0.06], ".55 .36 .16"))
     paints.append(_paint([2.00, 0.0, 0.18], [0.01, 0.7, 0.08], ".95 .45 .05"))
     # DEF TERRAIN_* is walkable ground in the supervisor, matching the RC12
     # terrain worlds. A STEP_* solid is an elevated contact and is reported
@@ -386,4 +389,10 @@ if __name__ == "__main__":
     print(f"Wrote {proto}")
     for path in worlds:
         print(f"Wrote {path}")
+
+
+
+
+
+
 

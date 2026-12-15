@@ -204,6 +204,12 @@ class GroundStationReuseTests(unittest.TestCase):
         plan = json.loads(result.stdout)
         self.assertTrue(plan["builder"].endswith("build_morph_model.py"))
         self.assertTrue(plan["world"].endswith("capstone_morph_arena.wbt"))
-        self.assertEqual(plan["gcs_url"], "http://127.0.0.1:8765/")
+        # The configured port is preferred, but the launcher falls back to the next
+        # free port when another service already owns it (this host may have one).
+        cfg = json.loads((ROOT / "config_morph.json").read_text(encoding="utf-8"))
+        base = int(cfg.get("http_port", 8765))
+        self.assertTrue(plan["gcs_url"].startswith("http://127.0.0.1:"), plan["gcs_url"])
+        port = int(plan["gcs_url"].rsplit(":", 1)[1].rstrip("/"))
+        self.assertIn(port, range(base, base + 50))
 
 

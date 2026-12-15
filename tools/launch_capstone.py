@@ -13,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import urllib.request
 import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORLDS = {
     "capstone": ("worlds/capstone_morph_arena.wbt", True),
     "sandbox": ("worlds/morph_sandbox.wbt", True),
+    "hunt": ("worlds/hunt_arena.wbt", True),
+    "nest": ("worlds/nest_arena.wbt", True),
     "demo": ("worlds/spider_demo.wbt", False),
     "terrain": ("worlds/terrain_lab.wbt", False),
 }
@@ -69,6 +72,23 @@ def port_open(host, port, timeout=0.35):
         return False
 
 
+def gcs_ours(host, port, timeout=0.6):
+    """True when the port serves our ground station (/api/state), not some other app."""
+    try:
+        with urllib.request.urlopen(f"http://{host}:{port}/api/state", timeout=timeout) as resp:
+            json.loads(resp.read().decode("utf-8"))
+        return True
+    except Exception:
+        return False
+
+
+def free_port(host, start, span=50):
+    for candidate in range(start, start + span):
+        if not port_open(host, candidate):
+            return candidate
+    return None
+
+
 def main(argv=None):
     morph = json.loads((ROOT / "config_morph.json").read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description="Cross-platform SpiderBot launcher")
@@ -86,7 +106,19 @@ def main(argv=None):
 
     host = morph["udp"]["host"]
     http_port = int(morph.get("http_port", 8765))
-    url = f"http://{host}:{http_port}/"
+    gcs_port = http_port
+    # Another service may already own http_port (it then is not our ground
+    # station); fall back to the next free port and open that URL instead.
+    if is_morph and not args.no_gcs and port_open(host, http_port) and not gcs_ours(host, http_port):
+        alt = free_port(host, http_port + 1)
+        if alt is None:
+            print(f"port {http_port} is used by another service and no free port was found",
+                  file=sys.stderr)
+            return 2
+        gcs_port = alt
+        print(f"port {http_port} is used by another service; ground station will use {alt}",
+              file=sys.stderr, flush=True)
+    url = f"http://{host}:{gcs_port}/"
 
     if args.dry_run:
         plan = {
@@ -108,15 +140,17 @@ def main(argv=None):
 
     gcs_proc = None
     if is_morph and not args.no_gcs:
-        if port_open(host, http_port):
+        if gcs_port == http_port and port_open(host, http_port) and gcs_ours(host, http_port):
             print(f"Ground station already running at {url}", flush=True)
             if not args.no_browser:
                 webbrowser.open(url)
         else:
-            gcs_cmd = [sys.executable, str(ROOT / "tools" / "ground_station.py")]
+            gcs_cmd = [sys.executable, str(ROOT / "tools" / "ground_station.py"),
+                       "--port", str(gcs_port)]
             if args.no_browser:
                 gcs_cmd.append("--no-browser")
             gcs_proc = subprocess.Popen(gcs_cmd, cwd=str(ROOT))
+            # ground_station.py opens its own URL unless --no-browser was passed.
 
     try:
         webots_cmd = [webots_exe, f"--mode={args.mode}", str(world_path)]

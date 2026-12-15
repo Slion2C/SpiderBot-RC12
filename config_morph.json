@@ -60,15 +60,15 @@
   "hunt": {
     "search_wz": 1.3,
     "chase_speed": 1.4,
-    "turn_gain": 2.2,
-    "turn_limit": 3.0,
+    "turn_gain": 1.6,
+    "turn_limit": 1.8,
     "speed_floor": 0.35,
     "capture_range_m": 1.25,
-    "capture_cx": 0.18,
+    "capture_cx": 0.45,
     "capture_hold_s": 0.20,
     "capture_commit_s": 0.90,
     "capture_area": 0.04,
-    "lost_grace_s": 0.40,
+    "lost_grace_s": 0.80,
     "lock_cx": 0.06,
     "lock_cy": 0.12,
     "lock_hold_s": 0.70,
@@ -168,4 +168,11 @@
     "center": [0.0, 0.0, -0.024]
   }
 }
+
+
+
+
+
+
+
 

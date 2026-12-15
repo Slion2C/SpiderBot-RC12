@@ -107,8 +107,9 @@ if scenario == "interactive" and not run.get("duration") and not run.get("timeli
                 _kind = _msg.get("mission_kind")
         if _target is not None and _tpath:
             if _phase == "SCAN":
-                _ts = 0.0
-                _tdir = 1.0
+                # Frozen while the robot searches: a dynamic target that kept
+                # running would vanish behind the robot and never be re-found.
+                pass
             elif _phase == "CHASE" and _kind == "hunt":
                 _ts += _tdir * _tspeed * _dt
                 guard = 0
@@ -282,8 +283,7 @@ while robot.step(step) != -1:
         hunt_kind=packet.get('mission_kind') or ''
         if target_node is not None and target_path:
             if hunt_phase=='SCAN':
-                target_s=0.0
-                target_dir=1.0
+                pass  # freeze while the robot searches (see the interactive path)
             elif hunt_phase=='CHASE' and hunt_kind=='hunt':
                 target_s+=target_dir*target_speed*(step/1000.0)
                 guard=0
