@@ -4,6 +4,20 @@
 
 2026-12-15 升级（参考《三角洲行动》比特的机械蜘蛛）：外观重做为白甲 / 深骨架 / 关节圆盘 / 内置后甲板（原悬空顶板删除）；足端改为钢后掌 + 黑橡胶底 + 两爪分趾（被动趾关节，弹簧 0.15 N·m/rad、阻尼 0.003、限位 −0.55~+0.20 rad）；新增巡猎任务 `HUNT`（L 键：发现→1.4 m/s 追猎→1.25 m 捕网）与母巢多机场景。巡猎流程**不使用云台**；云台保留为哨兵模式（对应比特的哨兵蜘蛛）。六足 29 自由度是本项目平台与游戏四足设定的差异；不做爆炸/腐蚀、智能烟雾与投掷部署。
 
+## 仿真环境与工具
+
+| 项 | 使用到的软件 / 版本 | 说明 |
+|---|---|---|
+| 仿真软件 | **Webots R2025a**（Cyberbotics；<https://cyberbotics.com/>，发布页 <https://github.com/cyberbotics/webots/releases/tag/R2025a>） | 世界与 PROTO 文件头均为 `#VRML_SIM R2025a`；本机安装在 `D:\Webots`（可用 `WEBOTS_HOME` / `WEBOTS_BIN` 覆盖）；物理用 Webots 内置 ODE 引擎，渲染用其 OpenGL 视口；模型全部为本地原生几何体，无需下载外部模型/插件 |
+| 脚本运行时 | **Python 3.11** | 控制器、地面站、验证与渲染脚本均用 Python 3.11；本机为 `D:\Python311\python.exe`，控制器在各自 `runtime.ini` 中指定解释器；除可选 `numpy`（`requirements-optional.txt`，深度投影加速，未装时走标准库回退）外均为标准库 |
+| 固件校验 | C99（ANSI C）；本机 `D:\Webots\msys64\mingw64\bin\gcc.exe` | `firmware/` 参考固件无 `malloc`，与 Python 侧协议/运动学做跨进程互测（见下）；目标 MCU 映射与交叉编译方案见 `docs/EMBEDDED-ARCHITECTURE.md`，尚未上板 |
+| 无头验收 | Webots CLI：`webots --batch --mode=fast --no-rendering` | 由 `tools/verify_morph_physics.py` 调用：不弹窗、快进、不渲染；判据由独立 Supervisor 用真值计算；结果写入 `results/morph-verify-*` |
+| 现场演示 | `tools/launch_capstone.py --mode realtime` + `tools/ground_station.py`（HTTP 地面站，浏览器打开） | 启动器自动重建模型、拉起 Webots GUI 与地面站；8765 被占用时自动回退到下一个空闲端口 |
+| 演示视频 | Webots R2025a 45° 固定机位实录 → Python（Pillow / imageio-ffmpeg）+ ffmpeg 合成 | 80.6 s / 1920×1080 / 25 fps / 无声版，在 `D:\robot\demo-video\out\spiderbot-showcase-45deg-silent.mp4`，已内嵌答辩 PPT 第 6 页 |
+| 答辩 PPT | Python `python-pptx` 生成，视频内嵌 mp4；LibreOffice 仅用于逐页预览校验 | `D:\robot\pptx_rebuild\`（`update_deck2.py` → `restructure_v2.py` 管线），与仓库代码分开存放 |
+
+验证平台为 Windows 11（本机）；跨平台启动器见下节。所有验收数字（75.6 s / 5.44 m / 2.96°、巡猎 4.6 s 等）均来自上表 Webots R2025a 的无头验收；仿真软件版本即此表所列，未使用其它仿真器或外部定位/动捕。
+
 ## 五态
 
 | 形态 | 按键 | 行为 |
